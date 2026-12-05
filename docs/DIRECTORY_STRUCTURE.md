@@ -33,16 +33,35 @@ App-Luva-Sensorizada/
         │       │   └── AppContainer.kt
         │       ├── domain/
         │       │   ├── model/
+        │       │   │   ├── BleCharacteristicInfo.kt
+        │       │   │   ├── BleDeviceInfo.kt
+        │       │   │   ├── BleRawPacket.kt
         │       │   │   ├── ConnectionState.kt
         │       │   │   └── GloveMessage.kt
         │       │   ├── bluetooth/
+        │       │   │   ├── BleDataDecoder.kt
+        │       │   │   ├── BleFramingMode.kt
         │       │   │   ├── BleGloveClient.kt
-        │       │   │   └── GloveMessageParser.kt
+        │       │   │   ├── GloveMessageParser.kt
+        │       │   │   └── Utf8BleDataDecoder.kt
+        │       │   ├── feedback/
+        │       │   │   ├── SpeechEngine.kt
+        │       │   │   ├── SpeechFeedbackCoordinator.kt
+        │       │   │   └── VibrationController.kt
         │       │   └── repository/
         │       │       └── GloveRepository.kt
         │       ├── data/
         │       │   ├── BleGloveRepository.kt
         │       │   └── SimulatedBleGloveClient.kt
+        │       ├── platform/
+        │       │   ├── audio/
+        │       │   │   └── AndroidTtsEngine.kt
+        │       │   ├── bluetooth/
+        │       │   │   ├── AndroidBleGloveClient.kt
+        │       │   │   ├── BlePermissions.kt
+        │       │   │   └── BleTransportAdapter.kt
+        │       │   └── haptics/
+        │       │       └── AndroidVibrationController.kt
         │       └── presentation/
         │           ├── theme/
         │           │   ├── Color.kt
@@ -54,6 +73,7 @@ App-Luva-Sensorizada/
         │               ├── LibrasConnectViewModel.kt
         │               ├── LibrasTestTags.kt
         │               └── components/
+        │                   ├── BleConnectionSheet.kt
         │                   ├── ConnectionHeader.kt
         │                   ├── FullscreenTranslationOverlay.kt
         │                   ├── LibrasVideoPlaceholder.kt
@@ -62,13 +82,10 @@ App-Luva-Sensorizada/
         ├── test/java/com/librasconnect/
         │   ├── data/BleGloveRepositoryTest.kt
         │   ├── domain/bluetooth/GloveMessageParserTest.kt
+        │   ├── domain/bluetooth/Utf8BleDataDecoderTest.kt
+        │   ├── domain/feedback/SpeechFeedbackCoordinatorTest.kt
+        │   ├── platform/bluetooth/AndroidBleGloveClientTest.kt
         │   └── presentation/home/LibrasConnectViewModelTest.kt
         └── androidTest/java/com/librasconnect/
             └── presentation/home/LibrasConnectScreenTest.kt
 ```
-
-## Evolução Prevista nas Próximas Etapas
-
-- **Etapa 04 (`platform/bluetooth/`):** `BleConfig.kt` e `AndroidBleGloveClient.kt` implementando `BleGloveClient`.
-- **Etapa 05 (`domain/feedback/`, `platform/audio/`, `platform/haptics/`):** `SpeechState.kt`, `SpeechEngine.kt`, `VibrationController.kt`, `SpeechFeedbackCoordinator.kt`, `AndroidTtsEngine.kt` e `AndroidVibrationController.kt`.
-- **Etapa 06:** ampliação de testes de áudio/vibração/BLE e validação ponta a ponta com a luva física.

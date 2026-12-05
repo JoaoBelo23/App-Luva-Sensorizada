@@ -35,4 +35,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppForegroundChanged(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.onStopScan()
+        viewModel.onAppForegroundChanged(false)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing && !isChangingConfigurations) {
+            viewModel.onAppForegroundChanged(false)
+        }
+        super.onDestroy()
+    }
 }

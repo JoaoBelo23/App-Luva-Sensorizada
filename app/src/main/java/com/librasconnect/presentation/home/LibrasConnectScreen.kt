@@ -1,6 +1,8 @@
 package com.librasconnect.presentation.home
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.librasconnect.domain.bluetooth.BleFramingMode
 import com.librasconnect.domain.model.ConnectionState
+import com.librasconnect.platform.bluetooth.BlePermissions
+import com.librasconnect.presentation.home.components.BleConnectionSheet
 import com.librasconnect.presentation.home.components.ConnectionHeader
 import com.librasconnect.presentation.home.components.FullscreenTranslationOverlay
 import com.librasconnect.presentation.home.components.LibrasVideoPlaceholder
@@ -31,11 +37,34 @@ fun LibrasConnectRoute(
     viewModel: LibrasConnectViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val allGranted = BlePermissions.hasRequiredPermissions(context)
+        viewModel.onPermissionsResult(allGranted)
+    }
+
+    val startScanWithPermissions: () -> Unit = {
+        if (BlePermissions.hasRequiredPermissions(context)) {
+            viewModel.onStartScan()
+        } else {
+            permissionLauncher.launch(BlePermissions.requiredPermissions())
+        }
+    }
 
     LibrasConnectScreen(
         uiState = uiState,
-        onToggleConnection = viewModel::onToggleConnection,
+        onOpenBleSheet = viewModel::onOpenBleSheet,
+        onDismissBleSheet = viewModel::onDismissBleSheet,
+        onStartScan = startScanWithPermissions,
+        onStopScan = viewModel::onStopScan,
+        onSelectDevice = viewModel::onSelectDevice,
+        onSelectCharacteristic = viewModel::onSelectCharacteristic,
+        onFramingModeChange = viewModel::onFramingModeChange,
+        onDisconnect = viewModel::onDisconnect,
         onEnterFullscreen = viewModel::onEnterFullscreen,
         onExitFullscreen = viewModel::onExitFullscreen,
         onAudioClick = viewModel::onAudioButtonClick,
@@ -49,7 +78,14 @@ fun LibrasConnectRoute(
 @Composable
 fun LibrasConnectScreen(
     uiState: LibrasConnectUiState,
-    onToggleConnection: () -> Unit,
+    onOpenBleSheet: () -> Unit,
+    onDismissBleSheet: () -> Unit = {},
+    onStartScan: () -> Unit = {},
+    onStopScan: () -> Unit = {},
+    onSelectDevice: (String) -> Unit = {},
+    onSelectCharacteristic: (serviceUuid: String, characteristicUuid: String) -> Unit = { _, _ -> },
+    onFramingModeChange: (BleFramingMode) -> Unit = {},
+    onDisconnect: () -> Unit = {},
     onEnterFullscreen: () -> Unit,
     onExitFullscreen: () -> Unit,
     onAudioClick: () -> Unit,
@@ -65,7 +101,7 @@ fun LibrasConnectScreen(
     if (uiState.isFullscreen) {
         FullscreenTranslationOverlay(
             message = uiState.currentMessage,
-            isAudioPlaying = uiState.isAudioPlaying,
+            isAudioEnabled = uiState.isAudioEnabled,
             onExitFullscreen = onExitFullscreen,
             onAudioClick = onAudioClick,
             modifier = modifier
@@ -87,7 +123,7 @@ fun LibrasConnectScreen(
 
                 ConnectionHeader(
                     connectionState = uiState.connectionState,
-                    onToggleConnection = onToggleConnection,
+                    onConnectionClick = onOpenBleSheet,
                     onOpenSimulator = onOpenSimulator
                 )
 
@@ -95,7 +131,7 @@ fun LibrasConnectScreen(
 
                 TranslationPanel(
                     message = uiState.currentMessage,
-                    isAudioPlaying = uiState.isAudioPlaying,
+                    isAudioEnabled = uiState.isAudioEnabled,
                     onExpandClick = onEnterFullscreen,
                     onAudioClick = onAudioClick,
                     modifier = Modifier
@@ -114,10 +150,30 @@ fun LibrasConnectScreen(
         }
     }
 
+    if (uiState.isBleSheetVisible) {
+        BleConnectionSheet(
+            connectionState = uiState.connectionState,
+            discoveredDevices = uiState.discoveredDevices,
+            discoveredCharacteristics = uiState.discoveredCharacteristics,
+            selectedCharacteristic = uiState.selectedCharacteristic,
+            characteristicError = uiState.characteristicError,
+            framingMode = uiState.framingMode,
+            lastRawPacket = uiState.lastRawPacket,
+            permissionNotice = uiState.permissionNotice,
+            onStartScan = onStartScan,
+            onStopScan = onStopScan,
+            onSelectDevice = onSelectDevice,
+            onSelectCharacteristic = onSelectCharacteristic,
+            onFramingModeChange = onFramingModeChange,
+            onDisconnect = onDisconnect,
+            onDismiss = onDismissBleSheet
+        )
+    }
+
     if (uiState.isSimulatorVisible) {
         SimulationControlSheet(
             connectionState = uiState.connectionState,
-            onToggleConnection = onToggleConnection,
+            onToggleConnection = onOpenBleSheet,
             onSimulateMessage = onSimulateMessage,
             onDismiss = onDismissSimulator
         )
@@ -130,10 +186,11 @@ private fun LibrasConnectScreenReferencePreview() {
     LibrasConnectTheme {
         LibrasConnectScreen(
             uiState = LibrasConnectUiState(
-                connectionState = ConnectionState.Connected("Luva_Libras"),
-                currentMessage = "Olá, tudo bem?"
+                connectionState = ConnectionState.Connected("ESP32_Libras"),
+                currentMessage = "Olá, tudo bem?",
+                isAudioEnabled = true
             ),
-            onToggleConnection = {},
+            onOpenBleSheet = {},
             onEnterFullscreen = {},
             onExitFullscreen = {},
             onAudioClick = {},
@@ -150,11 +207,11 @@ private fun LibrasConnectScreenFullscreenPreview() {
     LibrasConnectTheme {
         LibrasConnectScreen(
             uiState = LibrasConnectUiState(
-                connectionState = ConnectionState.Connected("Luva_Libras"),
+                connectionState = ConnectionState.Connected("ESP32_Libras"),
                 currentMessage = "CASA",
                 isFullscreen = true
             ),
-            onToggleConnection = {},
+            onOpenBleSheet = {},
             onEnterFullscreen = {},
             onExitFullscreen = {},
             onAudioClick = {},

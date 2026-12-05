@@ -4,7 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.librasconnect.di.AppContainer
+import com.librasconnect.domain.bluetooth.BleFramingMode
+import com.librasconnect.domain.feedback.SpeechEngine
+import com.librasconnect.domain.feedback.SpeechEngineListener
+import com.librasconnect.domain.feedback.SpeechFeedbackCoordinator
+import com.librasconnect.domain.feedback.VibrationController
+import com.librasconnect.domain.model.BleCharacteristicInfo
+import com.librasconnect.domain.model.BleDeviceInfo
+import com.librasconnect.domain.model.BleRawPacket
 import com.librasconnect.domain.model.ConnectionState
+import com.librasconnect.domain.model.GloveMessage
 import com.librasconnect.domain.repository.GloveRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,33 +27,97 @@ import kotlinx.coroutines.launch
  * Gerencia o estado de apresentacao do Libras Connect via Unidirectional Data Flow (UDF).
  *
  * Regras preservadas:
- * - Cada nova mensagem vinda do [GloveRepository] substitui integralmente [LibrasConnectUiState.currentMessage].
- * - O estado de audio e exclusivamente visual nesta etapa e nunca e acionado automaticamente ao receber mensagens.
+ * - Cada nova mensagem completa vinda do [GloveRepository] substitui integralmente [LibrasConnectUiState.currentMessage].
+ * - O botao de alto-falante opera como toggle ON/OFF (iniciando em OFF).
+ * - Apenas mensagens novas recebidas APOS o audio estar ON sao reproduzidas pelo [SpeechFeedbackCoordinator].
  */
 class LibrasConnectViewModel(
     private val gloveRepository: GloveRepository,
+    private val speechCoordinator: SpeechFeedbackCoordinator = createNoOpSpeechCoordinator(),
     private val simulateMessageAction: (suspend (String) -> Unit)? = null
 ) : ViewModel() {
 
+    private data class BleSnapshot(
+        val connectionState: ConnectionState,
+        val discoveredDevices: List<BleDeviceInfo>,
+        val discoveredCharacteristics: List<BleCharacteristicInfo>,
+        val selectedCharacteristic: BleCharacteristicInfo?,
+        val characteristicError: String?
+    )
+
+    private data class DataSnapshot(
+        val currentMessage: GloveMessage?,
+        val lastRawPacket: BleRawPacket?,
+        val framingMode: BleFramingMode
+    )
+
+    private data class AudioSnapshot(
+        val isAudioEnabled: Boolean,
+        val isSpeaking: Boolean,
+        val audioError: String?
+    )
+
     private data class LocalUiFlags(
         val isFullscreen: Boolean = false,
-        val isAudioPlaying: Boolean = false,
-        val isSimulatorVisible: Boolean = false
+        val isBleSheetVisible: Boolean = false,
+        val isSimulatorVisible: Boolean = false,
+        val permissionNotice: String? = null
     )
 
     private val localFlags = MutableStateFlow(LocalUiFlags())
 
-    val uiState: StateFlow<LibrasConnectUiState> = combine(
+    private val bleSnapshot = combine(
         gloveRepository.connectionState,
+        gloveRepository.discoveredDevices,
+        gloveRepository.discoveredCharacteristics,
+        gloveRepository.selectedCharacteristic,
+        gloveRepository.characteristicError,
+        ::BleSnapshot
+    )
+
+    private val dataSnapshot = combine(
         gloveRepository.currentMessage,
+        gloveRepository.lastRawPacket,
+        gloveRepository.framingMode,
+        ::DataSnapshot
+    )
+
+    private val audioSnapshot = combine(
+        speechCoordinator.isAudioEnabled,
+        speechCoordinator.isSpeaking,
+        speechCoordinator.errorMessage,
+        ::AudioSnapshot
+    )
+
+    init {
+        viewModelScope.launch {
+            gloveRepository.incomingMessages.collect { message ->
+                speechCoordinator.onNewMessageReceived(message)
+            }
+        }
+    }
+
+    val uiState: StateFlow<LibrasConnectUiState> = combine(
+        bleSnapshot,
+        dataSnapshot,
+        audioSnapshot,
         localFlags
-    ) { connectionState, gloveMessage, flags ->
-        val messageText = gloveMessage?.text
+    ) { ble, data, audio, flags ->
         LibrasConnectUiState(
-            connectionState = connectionState,
-            currentMessage = messageText,
+            connectionState = ble.connectionState,
+            currentMessage = data.currentMessage?.text,
             isFullscreen = flags.isFullscreen,
-            isAudioPlaying = if (messageText.isNullOrBlank()) false else flags.isAudioPlaying,
+            isAudioEnabled = audio.isAudioEnabled,
+            isSpeaking = audio.isSpeaking,
+            audioError = audio.audioError,
+            isBleSheetVisible = flags.isBleSheetVisible,
+            discoveredDevices = ble.discoveredDevices,
+            discoveredCharacteristics = ble.discoveredCharacteristics,
+            selectedCharacteristic = ble.selectedCharacteristic,
+            characteristicError = ble.characteristicError,
+            framingMode = data.framingMode,
+            lastRawPacket = data.lastRawPacket,
+            permissionNotice = flags.permissionNotice,
             isSimulatorVisible = flags.isSimulatorVisible
         )
     }.stateIn(
@@ -52,22 +125,80 @@ class LibrasConnectViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = LibrasConnectUiState(
             connectionState = gloveRepository.connectionState.value,
-            currentMessage = gloveRepository.currentMessage.value?.text
+            currentMessage = gloveRepository.currentMessage.value?.text,
+            isAudioEnabled = speechCoordinator.isAudioEnabled.value,
+            isSpeaking = speechCoordinator.isSpeaking.value,
+            audioError = speechCoordinator.errorMessage.value,
+            discoveredDevices = gloveRepository.discoveredDevices.value,
+            discoveredCharacteristics = gloveRepository.discoveredCharacteristics.value,
+            selectedCharacteristic = gloveRepository.selectedCharacteristic.value,
+            characteristicError = gloveRepository.characteristicError.value,
+            framingMode = gloveRepository.framingMode.value,
+            lastRawPacket = gloveRepository.lastRawPacket.value
         )
     )
 
-    fun onToggleConnection() {
-        viewModelScope.launch {
-            when (gloveRepository.connectionState.value) {
-                is ConnectionState.Connected,
-                is ConnectionState.Scanning,
-                is ConnectionState.Connecting -> gloveRepository.disconnect()
+    fun onOpenBleSheet() {
+        localFlags.update { it.copy(isBleSheetVisible = true, permissionNotice = null) }
+    }
 
-                is ConnectionState.Disconnected,
-                is ConnectionState.BluetoothDisabled,
-                is ConnectionState.PermissionRequired,
-                is ConnectionState.Error -> gloveRepository.connect()
+    fun onDismissBleSheet() {
+        localFlags.update { it.copy(isBleSheetVisible = false) }
+        if (gloveRepository.connectionState.value is ConnectionState.Scanning) {
+            viewModelScope.launch {
+                gloveRepository.stopScan()
             }
+        }
+    }
+
+    fun onStartScan() {
+        localFlags.update { it.copy(permissionNotice = null) }
+        viewModelScope.launch {
+            gloveRepository.startScan()
+        }
+    }
+
+    fun onStopScan() {
+        viewModelScope.launch {
+            gloveRepository.stopScan()
+        }
+    }
+
+    fun onPermissionsResult(allGranted: Boolean) {
+        if (allGranted) {
+            localFlags.update { it.copy(permissionNotice = null) }
+            viewModelScope.launch {
+                gloveRepository.startScan()
+            }
+        } else {
+            localFlags.update {
+                it.copy(
+                    permissionNotice = "Permissões Bluetooth são necessárias para procurar e conectar ao ESP32."
+                )
+            }
+        }
+    }
+
+    fun onSelectDevice(deviceAddress: String) {
+        localFlags.update { it.copy(permissionNotice = null) }
+        viewModelScope.launch {
+            gloveRepository.connect(deviceAddress)
+        }
+    }
+
+    fun onSelectCharacteristic(serviceUuid: String, characteristicUuid: String) {
+        viewModelScope.launch {
+            gloveRepository.selectCharacteristic(serviceUuid, characteristicUuid)
+        }
+    }
+
+    fun onFramingModeChange(mode: BleFramingMode) {
+        gloveRepository.setFramingMode(mode)
+    }
+
+    fun onDisconnect() {
+        viewModelScope.launch {
+            gloveRepository.disconnect()
         }
     }
 
@@ -80,8 +211,11 @@ class LibrasConnectViewModel(
     }
 
     fun onAudioButtonClick() {
-        if (gloveRepository.currentMessage.value?.text.isNullOrBlank()) return
-        localFlags.update { it.copy(isAudioPlaying = !it.isAudioPlaying) }
+        speechCoordinator.toggleAudio()
+    }
+
+    fun onAppForegroundChanged(inForeground: Boolean) {
+        speechCoordinator.onForegroundChanged(inForeground)
     }
 
     fun onOpenSimulator() {
@@ -98,6 +232,11 @@ class LibrasConnectViewModel(
         viewModelScope.launch {
             action(message)
         }
+    }
+
+    override fun onCleared() {
+        speechCoordinator.stopCurrentPlayback()
+        super.onCleared()
     }
 
     companion object {
@@ -117,9 +256,25 @@ class LibrasConnectViewModel(
                     }
                     return LibrasConnectViewModel(
                         gloveRepository = container.gloveRepository,
+                        speechCoordinator = container.speechFeedbackCoordinator,
                         simulateMessageAction = container.simulateMessageAction
                     ) as T
                 }
             }
+
+        private fun createNoOpSpeechCoordinator(): SpeechFeedbackCoordinator {
+            val noOpEngine = object : SpeechEngine {
+                override val errorMessage: StateFlow<String?> = MutableStateFlow(null)
+                override fun setListener(listener: SpeechEngineListener?) = Unit
+                override fun speak(text: String, utteranceId: String) = Unit
+                override fun stop() = Unit
+                override fun shutdown() = Unit
+            }
+            val noOpVibration = object : VibrationController {
+                override fun startForSpeech() = Unit
+                override fun stop() = Unit
+            }
+            return SpeechFeedbackCoordinator(noOpEngine, noOpVibration)
+        }
     }
 }

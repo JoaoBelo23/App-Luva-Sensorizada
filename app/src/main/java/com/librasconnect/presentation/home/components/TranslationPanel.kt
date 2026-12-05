@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.librasconnect.presentation.home.LibrasTestTags
@@ -30,7 +32,7 @@ import com.librasconnect.presentation.theme.LibrasColors
 @Composable
 fun TranslationPanel(
     message: String?,
-    isAudioPlaying: Boolean,
+    isAudioEnabled: Boolean,
     onExpandClick: () -> Unit,
     onAudioClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -102,8 +104,7 @@ fun TranslationPanel(
         }
 
         AudioActionButton(
-            isAudioPlaying = isAudioPlaying,
-            enabled = hasMessage,
+            isAudioEnabled = isAudioEnabled,
             onClick = onAudioClick,
             testTag = LibrasTestTags.AUDIO_BUTTON,
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -113,16 +114,27 @@ fun TranslationPanel(
 
 @Composable
 fun AudioActionButton(
-    isAudioPlaying: Boolean,
-    enabled: Boolean,
+    isAudioEnabled: Boolean,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = if (isAudioPlaying) {
-        LibrasColors.AudioButtonActiveContainer
-    } else {
+    val containerColor = if (isAudioEnabled) {
         LibrasColors.AudioButtonContainer
+    } else {
+        LibrasColors.AudioButtonOffContainer
+    }
+
+    val stateDescriptionText = if (isAudioEnabled) {
+        "Áudio ativado"
+    } else {
+        "Áudio desativado"
+    }
+
+    val actionLabel = if (isAudioEnabled) {
+        "Desativar áudio"
+    } else {
+        "Ativar áudio"
     }
 
     Box(
@@ -137,22 +149,24 @@ fun AudioActionButton(
                 .size(64.dp)
                 .clip(CircleShape)
                 .background(containerColor)
+                .semantics {
+                    selected = isAudioEnabled
+                }
                 .clickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClickLabel = if (isAudioPlaying) "Parar áudio" else "Reproduzir áudio",
+                    role = Role.Switch,
+                    onClickLabel = actionLabel,
                     onClick = onClick
                 )
                 .testTag(testTag),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isAudioPlaying) {
-                    Icons.Rounded.Stop
-                } else {
+                imageVector = if (isAudioEnabled) {
                     Icons.AutoMirrored.Outlined.VolumeUp
+                } else {
+                    Icons.AutoMirrored.Outlined.VolumeOff
                 },
-                contentDescription = if (isAudioPlaying) "Parar áudio" else "Reproduzir áudio",
+                contentDescription = stateDescriptionText,
                 tint = LibrasColors.AudioButtonContent,
                 modifier = Modifier.size(28.dp)
             )

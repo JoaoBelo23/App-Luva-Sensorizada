@@ -29,7 +29,7 @@ import com.librasconnect.presentation.theme.LibrasColors
 @Composable
 fun FullscreenTranslationOverlay(
     message: String?,
-    isAudioPlaying: Boolean,
+    isAudioEnabled: Boolean,
     onExitFullscreen: () -> Unit,
     onAudioClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -97,8 +97,7 @@ fun FullscreenTranslationOverlay(
             }
 
             AudioActionButton(
-                isAudioPlaying = isAudioPlaying,
-                enabled = hasMessage,
+                isAudioEnabled = isAudioEnabled,
                 onClick = onAudioClick,
                 testTag = LibrasTestTags.FULLSCREEN_AUDIO_BUTTON,
                 modifier = Modifier

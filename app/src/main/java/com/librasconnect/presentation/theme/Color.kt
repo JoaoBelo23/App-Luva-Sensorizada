@@ -23,7 +23,7 @@ object LibrasColors {
     val ExpandButtonContent = Color(0xFF1A1C1C)
 
     val AudioButtonContainer = Color(0xFF396664)
-    val AudioButtonActiveContainer = Color(0xFF274A48)
+    val AudioButtonOffContainer = Color(0xFF8A9493)
     val AudioButtonContent = Color(0xFFFFFFFF)
     val AudioButtonRing = Color(0xFFFFFFFF)
 }

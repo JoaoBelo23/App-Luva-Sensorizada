@@ -31,14 +31,14 @@ O aplicativo **não** realiza reconhecimento de gestos, interpretação de movim
 - [Registro de Decisões Arquiteturais (ADRs)](docs/DECISIONS.md)
 - [Referência Visual (Stitch)](docs/design/README.md)
 
-## Status Atual (Etapa 03)
+## Status Atual (Etapa 05)
 
 - [x] Etapa 01 — Planejamento arquitetural aprovado
 - [x] Etapa 02 — Estrutura Android Gradle, documentação técnica, modelos/contratos base e contêiner de dependências
-- [x] Etapa 03 — Interface Jetpack Compose fiel à referência do Stitch (`docs/design/referencia-interface.png.png`), `LibrasConnectViewModel`, simulador discreto (toque longo no status) e testes
-- [ ] Etapa 04 — Comunicação BLE real e permissões Android
-- [ ] Etapa 05 — Text-to-Speech (`pt-BR`) sob demanda e vibração sincronizada
-- [ ] Etapa 06 — Testes automatizados e validação ponta a ponta
+- [x] Etapa 03 — Interface Jetpack Compose fiel à referência do Stitch (`docs/design/referencia-interface.png.png`), `LibrasConnectViewModel` e testes
+- [x] Etapa 04 — Integração BLE real validada fisicamente com ESP32 (`AndroidBleGloveClient`, seleção manual de dispositivo e característica `NOTIFY`/`INDICATE`, CCCD `0x2902` e `BleDataDecoder`)
+- [x] Etapa 05 — Controle toggle ON/OFF de áudio, `TextToSpeech` (`pt-BR`) automático para novas mensagens quando ON e vibração sincronizada validados em celular físico
+- [ ] Próxima etapa planejada (futura) — Representação visual em Libras com vídeos correspondentes aos sinais reconhecidos pela luva (ver [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md))
 
 ## Como Abrir e Compilar
 

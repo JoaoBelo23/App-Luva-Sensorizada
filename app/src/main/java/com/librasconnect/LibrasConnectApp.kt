@@ -10,7 +10,7 @@ class LibrasConnectApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer()
+        container = AppContainer(applicationContext)
     }
 
     override fun onTerminate() {

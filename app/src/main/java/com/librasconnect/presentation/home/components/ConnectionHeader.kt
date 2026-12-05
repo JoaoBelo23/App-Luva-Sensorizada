@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +40,7 @@ import com.librasconnect.presentation.theme.LibrasColors
 @Composable
 fun ConnectionHeader(
     connectionState: ConnectionState,
-    onToggleConnection: () -> Unit,
+    onConnectionClick: () -> Unit,
     onOpenSimulator: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -58,7 +58,7 @@ fun ConnectionHeader(
                 .clickable(
                     role = Role.Button,
                     onClickLabel = visual.actionDescription,
-                    onClick = onToggleConnection
+                    onClick = onConnectionClick
                 )
                 .testTag(LibrasTestTags.BLUETOOTH_BUTTON),
             contentAlignment = Alignment.Center
@@ -79,7 +79,7 @@ fun ConnectionHeader(
                 .clip(CircleShape)
                 .background(LibrasColors.SoftSurface)
                 .combinedClickable(
-                    onClick = onToggleConnection,
+                    onClick = onConnectionClick,
                     onLongClick = onOpenSimulator,
                     onLongClickLabel = "Abrir simulador de mensagens"
                 )
@@ -116,28 +116,28 @@ private fun ConnectionState.toVisualSpec(): ConnectionVisualSpec = when (this) {
         label = "Conectado",
         dotColor = LibrasColors.ConnectedDot,
         icon = Icons.Rounded.BluetoothConnected,
-        actionDescription = "Desconectar luva Bluetooth"
+        actionDescription = "Gerenciar conexão Bluetooth"
     )
 
     is ConnectionState.Disconnected -> ConnectionVisualSpec(
         label = "Desconectado",
         dotColor = LibrasColors.DisconnectedDot,
         icon = Icons.Rounded.Bluetooth,
-        actionDescription = "Conectar luva Bluetooth"
+        actionDescription = "Abrir conexão Bluetooth"
     )
 
     is ConnectionState.Scanning -> ConnectionVisualSpec(
-        label = "Buscando...",
+        label = "Procurando...",
         dotColor = LibrasColors.PendingDot,
-        icon = Icons.Rounded.BluetoothSearching,
-        actionDescription = "Cancelar busca Bluetooth"
+        icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
+        actionDescription = "Procurando dispositivos Bluetooth"
     )
 
     is ConnectionState.Connecting -> ConnectionVisualSpec(
         label = "Conectando...",
         dotColor = LibrasColors.PendingDot,
-        icon = Icons.Rounded.BluetoothSearching,
-        actionDescription = "Cancelar conexao Bluetooth"
+        icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
+        actionDescription = "Conectando ao dispositivo Bluetooth"
     )
 
     is ConnectionState.BluetoothDisabled -> ConnectionVisualSpec(
@@ -151,13 +151,13 @@ private fun ConnectionState.toVisualSpec(): ConnectionVisualSpec = when (this) {
         label = "Permissão necessária",
         dotColor = LibrasColors.PendingDot,
         icon = Icons.Rounded.Bluetooth,
-        actionDescription = "Solicitar permissao Bluetooth"
+        actionDescription = "Solicitar permissão Bluetooth"
     )
 
     is ConnectionState.Error -> ConnectionVisualSpec(
         label = "Erro na conexão",
         dotColor = LibrasColors.ErrorDot,
         icon = Icons.Rounded.BluetoothDisabled,
-        actionDescription = "Tentar conectar novamente"
+        actionDescription = "Ver erro e tentar conectar novamente"
     )
 }
