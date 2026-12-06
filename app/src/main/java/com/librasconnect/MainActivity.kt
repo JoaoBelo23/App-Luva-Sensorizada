@@ -6,9 +6,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.librasconnect.presentation.home.LibrasConnectRoute
+import com.librasconnect.presentation.alphabet.LibrasAlphabetViewModel
+import com.librasconnect.presentation.catalog.LibrasCatalogViewModel
 import com.librasconnect.presentation.home.LibrasConnectViewModel
 import com.librasconnect.presentation.home.VoiceToLibrasViewModel
+import com.librasconnect.presentation.navigation.LibrasAppShell
 import com.librasconnect.presentation.theme.LibrasConnectTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +23,16 @@ class MainActivity : ComponentActivity() {
     private val voiceViewModel: VoiceToLibrasViewModel by viewModels {
         val app = application as LibrasConnectApp
         VoiceToLibrasViewModel.factory(app.container)
+    }
+
+    private val catalogViewModel: LibrasCatalogViewModel by viewModels {
+        val app = application as LibrasConnectApp
+        LibrasCatalogViewModel.factory(app.container)
+    }
+
+    private val alphabetViewModel: LibrasAlphabetViewModel by viewModels {
+        val app = application as LibrasConnectApp
+        LibrasAlphabetViewModel.factory(app.container)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,9 +49,11 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             LibrasConnectTheme {
-                LibrasConnectRoute(
-                    viewModel = viewModel,
-                    voiceViewModel = voiceViewModel
+                LibrasAppShell(
+                    homeViewModel = viewModel,
+                    voiceViewModel = voiceViewModel,
+                    catalogViewModel = catalogViewModel,
+                    alphabetViewModel = alphabetViewModel
                 )
             }
         }
@@ -55,12 +69,16 @@ class MainActivity : ComponentActivity() {
         viewModel.onStopScan()
         viewModel.onAppForegroundChanged(false)
         voiceViewModel.onScreenStopped()
+        catalogViewModel.onTabVisibilityChanged(false)
+        alphabetViewModel.onTabVisibilityChanged(false)
     }
 
     override fun onDestroy() {
         if (isFinishing && !isChangingConfigurations) {
             viewModel.onAppForegroundChanged(false)
             voiceViewModel.onScreenStopped()
+            catalogViewModel.onTabVisibilityChanged(false)
+            alphabetViewModel.onTabVisibilityChanged(false)
         }
         super.onDestroy()
     }

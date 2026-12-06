@@ -41,6 +41,7 @@ import com.librasconnect.presentation.theme.LibrasConnectTheme
 fun LibrasConnectRoute(
     viewModel: LibrasConnectViewModel,
     voiceViewModel: VoiceToLibrasViewModel? = null,
+    applyNavigationBarsPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -109,6 +110,7 @@ fun LibrasConnectRoute(
         onVideoReplay = { voiceViewModel?.onReplayVideo() },
         onSelectVideoVariant = { id -> voiceViewModel?.onSelectVariant(id) },
         onCloseVideo = { voiceViewModel?.onCloseVideo() },
+        applyNavigationBarsPadding = applyNavigationBarsPadding,
         modifier = modifier
     )
 }
@@ -138,6 +140,7 @@ fun LibrasConnectScreen(
     onVideoReplay: () -> Unit = {},
     onSelectVideoVariant: (Long) -> Unit = {},
     onCloseVideo: () -> Unit = {},
+    applyNavigationBarsPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = uiState.isFullscreen) {
@@ -161,7 +164,9 @@ fun LibrasConnectScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .let { base ->
+                        if (applyNavigationBarsPadding) base.navigationBarsPadding() else base
+                    }
             ) {
                 val translationHeight = (maxHeight - 520.dp).coerceAtLeast(220.dp)
 

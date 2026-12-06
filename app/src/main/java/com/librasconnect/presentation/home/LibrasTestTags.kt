@@ -27,4 +27,8 @@ object LibrasTestTags {
     const val VOICE_RECOGNIZED_TEXT = "voice_recognized_text"
     const val VOICE_NO_MATCH_NOTICE = "voice_no_match_notice"
     const val VOICE_ERROR_NOTICE = "voice_error_notice"
+    const val BOTTOM_NAV_BAR = "bottom_nav_bar"
+    const val NAV_COMMUNICATION = "nav_communication"
+    const val NAV_CATALOG = "nav_catalog"
+    const val NAV_ALPHABET = "nav_alphabet"
 }
