@@ -15,11 +15,16 @@ import com.librasconnect.domain.feedback.VibrationController
 import com.librasconnect.domain.repository.GloveRepository
 import com.librasconnect.domain.repository.LibrasAlphabetRepository
 import com.librasconnect.domain.repository.LibrasCatalogRepository
+import com.librasconnect.domain.player.LibrasVideoPlaybackCoordinator
+import com.librasconnect.domain.player.VideoPlaybackEngine
 import com.librasconnect.domain.storage.LibrasMediaStorage
+import com.librasconnect.domain.voice.VoiceRecognitionEngine
 import com.librasconnect.platform.audio.AndroidTtsEngine
 import com.librasconnect.platform.bluetooth.AndroidBleGloveClient
 import com.librasconnect.platform.haptics.AndroidVibrationController
+import com.librasconnect.platform.player.ExoPlayerVideoEngine
 import com.librasconnect.platform.storage.AndroidLibrasMediaStorage
+import com.librasconnect.platform.voice.AndroidVoiceRecognitionEngine
 
 /**
  * Conteiner manual de dependencias do Libras Connect.
@@ -65,6 +70,18 @@ class AppContainer(context: Context) {
             mediaStorage = librasMediaStorage
         )
     }
+
+    fun createVideoPlaybackEngine(): VideoPlaybackEngine =
+        ExoPlayerVideoEngine(appContext)
+
+    fun createVideoPlaybackCoordinator(): LibrasVideoPlaybackCoordinator =
+        LibrasVideoPlaybackCoordinator(
+            engine = createVideoPlaybackEngine(),
+            resolveManagedVideoFile = librasMediaStorage::resolveManagedFile
+        )
+
+    fun createVoiceRecognitionEngine(): VoiceRecognitionEngine =
+        AndroidVoiceRecognitionEngine(appContext)
 
     /**
      * Acao opcional de simulacao de mensagens para desenvolvimento.

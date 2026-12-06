@@ -21,10 +21,26 @@
     <!-- Vibracao sincronizada com a reproducao de Text-to-Speech -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- BLE marcado como opcional para permitir execucao em emuladores e modo simulado -->
+    <!-- Reconhecimento de voz manual para a pessoa ouvinte -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- BLE e microfone marcados como opcionais para permitir execucao em emuladores -->
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <!-- Visibilidade de servicos de fala no Android 11+ (API 30+) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".LibrasConnectApp"

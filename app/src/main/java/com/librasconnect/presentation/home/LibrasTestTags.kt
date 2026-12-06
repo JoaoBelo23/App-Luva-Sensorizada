@@ -18,4 +18,13 @@ object LibrasTestTags {
     const val BLE_DISCONNECT_BUTTON = "ble_disconnect_button"
     const val BLE_CHARACTERISTIC_ERROR = "ble_characteristic_error"
     const val BLE_RAW_DIAGNOSTIC = "ble_raw_diagnostic"
+    const val VIDEO_PLAYER_CARD = "video_player_card"
+    const val VIDEO_PLAY_PAUSE_BUTTON = "video_play_pause_button"
+    const val VIDEO_REPLAY_BUTTON = "video_replay_button"
+    const val VOICE_PANEL = "voice_panel"
+    const val VOICE_MIC_BUTTON = "voice_mic_button"
+    const val VOICE_CANCEL_BUTTON = "voice_cancel_button"
+    const val VOICE_RECOGNIZED_TEXT = "voice_recognized_text"
+    const val VOICE_NO_MATCH_NOTICE = "voice_no_match_notice"
+    const val VOICE_ERROR_NOTICE = "voice_error_notice"
 }

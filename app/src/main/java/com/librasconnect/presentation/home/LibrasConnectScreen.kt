@@ -3,6 +3,7 @@ package com.librasconnect.presentation.home
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,35 +26,62 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.librasconnect.domain.bluetooth.BleFramingMode
 import com.librasconnect.domain.model.ConnectionState
 import com.librasconnect.platform.bluetooth.BlePermissions
+import com.librasconnect.platform.voice.VoicePermissions
 import com.librasconnect.presentation.home.components.BleConnectionSheet
 import com.librasconnect.presentation.home.components.ConnectionHeader
 import com.librasconnect.presentation.home.components.FullscreenTranslationOverlay
-import com.librasconnect.presentation.home.components.LibrasVideoPlaceholder
+import com.librasconnect.presentation.home.components.LibrasVideoPanel
 import com.librasconnect.presentation.home.components.SimulationControlSheet
 import com.librasconnect.presentation.home.components.TranslationPanel
+import com.librasconnect.presentation.home.components.VoiceToLibrasPanel
 import com.librasconnect.presentation.theme.LibrasColors
 import com.librasconnect.presentation.theme.LibrasConnectTheme
 
 @Composable
 fun LibrasConnectRoute(
     viewModel: LibrasConnectViewModel,
+    voiceViewModel: VoiceToLibrasViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val voiceUiState = if (voiceViewModel != null) {
+        val state by voiceViewModel.uiState.collectAsStateWithLifecycle()
+        state
+    } else {
+        VoiceToLibrasUiState()
+    }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
+    val blePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
         val allGranted = BlePermissions.hasRequiredPermissions(context)
         viewModel.onPermissionsResult(allGranted)
     }
 
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        voiceViewModel?.onRecordAudioPermissionResult(granted)
+    }
+
     val startScanWithPermissions: () -> Unit = {
         if (BlePermissions.hasRequiredPermissions(context)) {
             viewModel.onStartScan()
         } else {
-            permissionLauncher.launch(BlePermissions.requiredPermissions())
+            blePermissionLauncher.launch(BlePermissions.requiredPermissions())
+        }
+    }
+
+    val handleVoiceMicClick: () -> Unit = {
+        if (voiceViewModel != null) {
+            if (voiceUiState.status == VoiceUiStatus.LISTENING) {
+                voiceViewModel.onMicButtonClick(hasRecordAudioPermission = true)
+            } else if (VoicePermissions.hasRecordAudioPermission(context)) {
+                voiceViewModel.onMicButtonClick(hasRecordAudioPermission = true)
+            } else {
+                recordAudioPermissionLauncher.launch(VoicePermissions.RECORD_AUDIO_PERMISSION)
+            }
         }
     }
 
@@ -71,6 +101,14 @@ fun LibrasConnectRoute(
         onOpenSimulator = viewModel::onOpenSimulator,
         onDismissSimulator = viewModel::onDismissSimulator,
         onSimulateMessage = viewModel::onSimulateMessage,
+        voiceUiState = voiceUiState,
+        videoPlayerInstance = voiceViewModel?.platformPlayerInstance,
+        onVoiceMicClick = handleVoiceMicClick,
+        onCancelVoiceListening = { voiceViewModel?.onCancelListening() },
+        onVideoTogglePlayPause = { voiceViewModel?.onTogglePlayPause() },
+        onVideoReplay = { voiceViewModel?.onReplayVideo() },
+        onSelectVideoVariant = { id -> voiceViewModel?.onSelectVariant(id) },
+        onCloseVideo = { voiceViewModel?.onCloseVideo() },
         modifier = modifier
     )
 }
@@ -92,6 +130,14 @@ fun LibrasConnectScreen(
     onOpenSimulator: () -> Unit,
     onDismissSimulator: () -> Unit,
     onSimulateMessage: (String) -> Unit,
+    voiceUiState: VoiceToLibrasUiState = VoiceToLibrasUiState(),
+    videoPlayerInstance: Any? = null,
+    onVoiceMicClick: () -> Unit = {},
+    onCancelVoiceListening: () -> Unit = {},
+    onVideoTogglePlayPause: () -> Unit = {},
+    onVideoReplay: () -> Unit = {},
+    onSelectVideoVariant: (Long) -> Unit = {},
+    onCloseVideo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = uiState.isFullscreen) {
@@ -111,41 +157,65 @@ fun LibrasConnectScreen(
             modifier = modifier.fillMaxSize(),
             color = LibrasColors.ScreenBackground
         ) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                val translationHeight = (maxHeight - 520.dp).coerceAtLeast(220.dp)
 
-                ConnectionHeader(
-                    connectionState = uiState.connectionState,
-                    onConnectionClick = onOpenBleSheet,
-                    onOpenSimulator = onOpenSimulator
-                )
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                TranslationPanel(
-                    message = uiState.currentMessage,
-                    isAudioEnabled = uiState.isAudioEnabled,
-                    onExpandClick = onEnterFullscreen,
-                    onAudioClick = onAudioClick,
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    ConnectionHeader(
+                        connectionState = uiState.connectionState,
+                        onConnectionClick = onOpenBleSheet,
+                        onOpenSimulator = onOpenSimulator
+                    )
 
-                LibrasVideoPlaceholder(
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    TranslationPanel(
+                        message = uiState.currentMessage,
+                        isAudioEnabled = uiState.isAudioEnabled,
+                        onExpandClick = onEnterFullscreen,
+                        onAudioClick = onAudioClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(translationHeight)
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    LibrasVideoPanel(
+                        playbackState = voiceUiState.playbackState,
+                        platformPlayerInstance = videoPlayerInstance,
+                        availableVariants = voiceUiState.availableVariants,
+                        onTogglePlayPause = onVideoTogglePlayPause,
+                        onReplay = onVideoReplay,
+                        onSelectVariant = onSelectVideoVariant,
+                        onCloseVideo = onCloseVideo,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    VoiceToLibrasPanel(
+                        uiState = voiceUiState,
+                        onMicClick = onVoiceMicClick,
+                        onCancelListening = onCancelVoiceListening,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }

@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.librasconnect.presentation.home.LibrasConnectRoute
 import com.librasconnect.presentation.home.LibrasConnectViewModel
+import com.librasconnect.presentation.home.VoiceToLibrasViewModel
 import com.librasconnect.presentation.theme.LibrasConnectTheme
 
 class MainActivity : ComponentActivity() {
@@ -15,6 +16,11 @@ class MainActivity : ComponentActivity() {
     private val viewModel: LibrasConnectViewModel by viewModels {
         val app = application as LibrasConnectApp
         LibrasConnectViewModel.factory(app.container)
+    }
+
+    private val voiceViewModel: VoiceToLibrasViewModel by viewModels {
+        val app = application as LibrasConnectApp
+        VoiceToLibrasViewModel.factory(app.container)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,7 +37,10 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             LibrasConnectTheme {
-                LibrasConnectRoute(viewModel = viewModel)
+                LibrasConnectRoute(
+                    viewModel = viewModel,
+                    voiceViewModel = voiceViewModel
+                )
             }
         }
     }
@@ -45,11 +54,13 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         viewModel.onStopScan()
         viewModel.onAppForegroundChanged(false)
+        voiceViewModel.onScreenStopped()
     }
 
     override fun onDestroy() {
         if (isFinishing && !isChangingConfigurations) {
             viewModel.onAppForegroundChanged(false)
+            voiceViewModel.onScreenStopped()
         }
         super.onDestroy()
     }
