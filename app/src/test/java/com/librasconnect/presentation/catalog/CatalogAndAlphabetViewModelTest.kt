@@ -146,6 +146,16 @@ class CatalogAndAlphabetViewModelTest {
                 vm.uiState.first { it.playbackState.activeVideoId == secondVariantId }.playbackState.variantLabel
             )
 
+            // Fechar o video encerra a selecao do card mantendo a lista intacta
+            vm.onClosePlayer()
+            val closed = vm.uiState.first { !it.playbackState.hasActiveSelection && it.selectedSignForPlayback == null }
+            assertNull(closed.selectedSignForPlayback)
+            assertEquals(1, closed.filteredSigns.size)
+
+            // Reabrir e sair da aba pausa o video
+            vm.onPlaySign(updatedDor)
+            assertTrue(vm.uiState.first { it.playbackState.isPlaying }.playbackState.isPlaying)
+
             vm.onTabVisibilityChanged(false)
             assertFalse(vm.uiState.first { !it.playbackState.isPlaying }.playbackState.isPlaying)
 

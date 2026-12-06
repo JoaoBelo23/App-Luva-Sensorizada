@@ -92,7 +92,16 @@ class LibrasCatalogViewModel(
     )
 
     fun onSelectCategory(categoryId: Long?) {
-        localState.update { it.copy(selectedCategoryId = categoryId) }
+        if (localState.value.selectedCategoryId == categoryId) return
+        val activeSign = uiState.value.selectedSignForPlayback
+        if (categoryId != null && activeSign != null && activeSign.categoryId != categoryId) {
+            playerCoordinator.stopAndClear()
+            localState.update {
+                it.copy(selectedCategoryId = categoryId, selectedSignId = null)
+            }
+        } else {
+            localState.update { it.copy(selectedCategoryId = categoryId) }
+        }
     }
 
     fun onSearchQueryChange(query: String) {

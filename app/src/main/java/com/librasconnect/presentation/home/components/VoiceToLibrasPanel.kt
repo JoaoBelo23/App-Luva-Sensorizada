@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.SignLanguage
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -220,12 +220,12 @@ fun VoiceToLibrasPanel(
                     onClick = onOpenIntroPlaceholder,
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.SignLanguage,
+                            imageVector = Icons.Outlined.Info,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Apresentação em Libras") }
+                    label = { Text("Instruções de uso") }
                 )
             }
         }

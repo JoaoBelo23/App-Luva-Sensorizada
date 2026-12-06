@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -51,17 +53,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.librasconnect.domain.model.LibrasCategory
 import com.librasconnect.domain.model.LibrasSign
+import com.librasconnect.domain.player.VideoPlaybackState
 import com.librasconnect.platform.storage.AndroidLibrasMediaStorage
-import com.librasconnect.presentation.components.LibrasVideoPlayerCard
+import com.librasconnect.presentation.components.LibrasInlineVideoSection
+import com.librasconnect.presentation.home.LibrasTestTags
 import com.librasconnect.presentation.theme.LibrasColors
 
 @Composable
@@ -213,6 +219,7 @@ fun LibrasCatalogScreen(
     onSetPrimaryVariant: (Long, Long) -> Unit,
     onToggleSignActive: (LibrasSign) -> Unit,
     onRequestDeleteSign: (LibrasSign) -> Unit,
+    listState: LazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() },
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -220,13 +227,14 @@ fun LibrasCatalogScreen(
         color = LibrasColors.ScreenBackground
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            item(key = "catalog_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +272,7 @@ fun LibrasCatalogScreen(
                 }
             }
 
-            item {
+            item(key = "catalog_search") {
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
@@ -278,7 +286,7 @@ fun LibrasCatalogScreen(
                 )
             }
 
-            item {
+            item(key = "catalog_categories") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -300,22 +308,8 @@ fun LibrasCatalogScreen(
                 }
             }
 
-            if (uiState.playbackState.hasActiveSelection) {
-                item {
-                    LibrasVideoPlayerCard(
-                        playbackState = uiState.playbackState,
-                        platformPlayerInstance = platformPlayerInstance,
-                        availableVariants = uiState.selectedSignForPlayback?.videos.orEmpty(),
-                        onTogglePlayPause = onTogglePlayPause,
-                        onReplay = onReplayVideo,
-                        onSelectVariant = onSelectPlaybackVariant,
-                        onClose = onClosePlayer
-                    )
-                }
-            }
-
             uiState.feedbackMessage?.let { msg ->
-                item {
+                item(key = "catalog_feedback") {
                     Text(
                         text = msg,
                         style = MaterialTheme.typography.bodySmall,
@@ -326,7 +320,7 @@ fun LibrasCatalogScreen(
 
             val signs = uiState.filteredSigns
             if (signs.isEmpty()) {
-                item {
+                item(key = "catalog_empty") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
@@ -354,10 +348,24 @@ fun LibrasCatalogScreen(
                     }
                 }
             } else {
-                items(signs, key = { it.id }) { sign ->
+                val activeSignId = uiState.selectedSignForPlayback?.id
+                    ?.takeIf { uiState.playbackState.hasActiveSelection }
+
+                items(
+                    items = signs,
+                    key = { sign -> "sign_${sign.id}" }
+                ) { sign ->
+                    val isVideoOpen = activeSignId == sign.id
                     CatalogSignItemCard(
                         sign = sign,
+                        isVideoOpen = isVideoOpen,
+                        playbackState = if (isVideoOpen) uiState.playbackState else null,
+                        platformPlayerInstance = if (isVideoOpen) platformPlayerInstance else null,
                         onPlay = { onPlaySign(sign) },
+                        onClosePlayer = onClosePlayer,
+                        onSelectPlaybackVariant = onSelectPlaybackVariant,
+                        onTogglePlayPause = onTogglePlayPause,
+                        onReplayVideo = onReplayVideo,
                         onEdit = { onEditSign(sign) },
                         onAddVariant = { onAddVariant(sign) },
                         onSetPrimaryVariant = { videoId -> onSetPrimaryVariant(sign.id, videoId) },
@@ -374,7 +382,14 @@ fun LibrasCatalogScreen(
 @Composable
 private fun CatalogSignItemCard(
     sign: LibrasSign,
+    isVideoOpen: Boolean,
+    playbackState: VideoPlaybackState?,
+    platformPlayerInstance: Any?,
     onPlay: () -> Unit,
+    onClosePlayer: () -> Unit,
+    onSelectPlaybackVariant: (Long) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onReplayVideo: () -> Unit,
     onEdit: () -> Unit,
     onAddVariant: () -> Unit,
     onSetPrimaryVariant: (Long) -> Unit,
@@ -382,7 +397,9 @@ private fun CatalogSignItemCard(
     onDelete: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("catalog_sign_card_${sign.id}"),
         shape = RoundedCornerShape(20.dp),
         color = LibrasColors.SoftSurface
     ) {
@@ -473,6 +490,19 @@ private fun CatalogSignItemCard(
                 }
             }
 
+            if (isVideoOpen && playbackState != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                LibrasInlineVideoSection(
+                    playbackState = playbackState,
+                    platformPlayerInstance = platformPlayerInstance,
+                    availableVariants = sign.videos,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onReplay = onReplayVideo,
+                    onSelectVariant = onSelectPlaybackVariant,
+                    modifier = Modifier.testTag(LibrasTestTags.VIDEO_PLAYER_CARD)
+                )
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             Row(
@@ -480,20 +510,38 @@ private fun CatalogSignItemCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                FilledTonalButton(
-                    onClick = onPlay,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = LibrasColors.AudioButtonContainer,
-                        contentColor = LibrasColors.AudioButtonContent
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Assistir")
+                if (isVideoOpen) {
+                    FilledTonalButton(
+                        onClick = onClosePlayer,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = LibrasColors.TranslationPanelBackground,
+                            contentColor = LibrasColors.PrimaryInk
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Fechar vídeo")
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = onPlay,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = LibrasColors.AudioButtonContainer,
+                            contentColor = LibrasColors.AudioButtonContent
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Assistir")
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {

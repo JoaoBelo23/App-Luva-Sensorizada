@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.SignLanguage
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -199,8 +199,9 @@ fun CommunicationHistorySheet(
 }
 
 /**
- * Espaco reservado e documentado para o futuro video introdutorio validado em Libras.
- * Conforme diretriz da Etapa 08, nao utiliza video generico/ficticio nem gerencia midia nesta etapa.
+ * Dialogo informativo de instrucoes de uso do aplicativo.
+ * Mantem identificacao e conteudo coerentes com o recurso realmente disponivel nesta versao
+ * (instrucoes em texto, informando com transparencia que o video em Libras ainda nao esta disponivel).
  */
 @Composable
 fun IntroLibrasPlaceholderDialog(
@@ -210,36 +211,40 @@ fun IntroLibrasPlaceholderDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                imageVector = Icons.Outlined.SignLanguage,
+                imageVector = Icons.Outlined.Info,
                 contentDescription = null,
                 tint = LibrasColors.AudioButtonContainer
             )
         },
         title = {
-            Text("Apresentação em Libras")
+            Text("Instruções de uso")
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Espaço reservado para o vídeo oficial de apresentação e instruções em Libras.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    text = "• Luva sensorizada (BLE): toque no botão Bluetooth no topo para conectar ao ESP32 e receber mensagens. Use o botão de áudio para ativar ou desativar a leitura em voz (pt-BR) com vibração.\n" +
+                        "• Resposta por voz: toque no microfone e fale uma expressão curta. Se houver sinal correspondente, o vídeo em Libras será reproduzido automaticamente com opção de pausar e repetir.\n" +
+                        "• Catálogo, Alfabeto e Histórico: utilize a barra inferior para consultar os sinais médicos e o alfabeto (A–Z). As falas recentes ficam salvas apenas no aparelho por 24 horas.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = LibrasColors.PrimaryInk
                 )
-                Text(
-                    text = "O material em Libras será produzido e validado posteriormente, abordando:\n" +
-                        "• Finalidade do aplicativo\n" +
-                        "• Conexão com a luva sensorizada\n" +
-                        "• Fluxo de comunicação e repetição dos vídeos\n" +
-                        "• Uso do Catálogo, Alfabeto e Histórico de 24h",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LibrasColors.SecondaryInk
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = LibrasColors.SoftSurface
+                ) {
+                    Text(
+                        text = "Vídeo de apresentação em Libras: ainda não disponível nesta versão (previsto após produção e validação linguística).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LibrasColors.SecondaryInk,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text("Entendi")
             }
         }
     )
