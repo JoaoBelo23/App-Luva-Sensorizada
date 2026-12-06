@@ -1,10 +1,11 @@
 # Estrutura de Diretórios — Libras Connect
 
-A organização evita diretórios genéricos (`utils`, `helpers`, `managers`) e não cria pastas vazias para antecipar funcionalidades futuras.
+A organização reflete os pacotes implementados até a Etapa 08, sem pastas vazias nem diretórios genéricos.
 
 ```text
 App-Luva-Sensorizada/
 ├── README.md
+├── planning_arquitetural.md
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── gradle.properties
@@ -18,7 +19,9 @@ App-Luva-Sensorizada/
 │   ├── REQUIREMENTS.md
 │   ├── DECISIONS.md
 │   └── design/
-│       └── README.md             # Coloque aqui a imagem de referencia do Stitch
+│       ├── README.md
+│       ├── app-icon.png.png
+│       └── referencia-interface.png.png
 └── app/
     ├── build.gradle.kts
     ├── proguard-rules.pro
@@ -32,89 +35,36 @@ App-Luva-Sensorizada/
         │       ├── di/
         │       │   └── AppContainer.kt
         │       ├── domain/
-        │       │   ├── model/
-        │       │   │   ├── BleCharacteristicInfo.kt
-        │       │   │   ├── BleDeviceInfo.kt
-        │       │   │   ├── BleRawPacket.kt
-        │       │   │   ├── ConnectionState.kt
-        │       │   │   ├── GloveMessage.kt
-        │       │   │   ├── LibrasAlphabetEntry.kt
-        │       │   │   ├── LibrasCategory.kt
-        │       │   │   ├── LibrasVideo.kt
-        │       │   │   └── LibrasVideoAlias.kt
-        │       │   ├── bluetooth/
-        │       │   │   ├── BleDataDecoder.kt
-        │       │   │   ├── BleFramingMode.kt
-        │       │   │   ├── BleGloveClient.kt
-        │       │   │   ├── GloveMessageParser.kt
-        │       │   │   └── Utf8BleDataDecoder.kt
-        │       │   ├── catalog/
-        │       │   │   ├── ExpressionMatcher.kt
-        │       │   │   └── ExpressionNormalizer.kt
-        │       │   ├── feedback/
-        │       │   │   ├── SpeechEngine.kt
-        │       │   │   ├── SpeechFeedbackCoordinator.kt
-        │       │   │   └── VibrationController.kt
-        │       │   ├── storage/
-        │       │   │   └── LibrasMediaStorage.kt
-        │       │   └── repository/
-        │       │       ├── GloveRepository.kt
-        │       │       ├── LibrasAlphabetRepository.kt
-        │       │       └── LibrasCatalogRepository.kt
+        │       │   ├── bluetooth/          # Contratos e decodificadores BLE
+        │       │   ├── catalog/            # ExpressionNormalizer e ExpressionMatcher
+        │       │   ├── feedback/           # Contratos TTS/vibracao e coordenador
+        │       │   ├── model/              # LibrasSign, LibrasSignAlias, LibrasVideo, Alfabeto, Historico, BLE
+        │       │   ├── player/             # VideoPlaybackEngine e LibrasVideoPlaybackCoordinator
+        │       │   ├── repository/         # Contratos de Luva, Catalogo, Alfabeto e Historico
+        │       │   ├── storage/            # Contrato LibrasMediaStorage
+        │       │   └── voice/              # Contrato VoiceRecognitionEngine
         │       ├── data/
         │       │   ├── BleGloveRepository.kt
         │       │   ├── SimulatedBleGloveClient.kt
-        │       │   ├── alphabet/
-        │       │   │   └── RoomLibrasAlphabetRepository.kt
-        │       │   ├── catalog/
-        │       │   │   └── RoomLibrasCatalogRepository.kt
-        │       │   └── local/
-        │       │       ├── LibrasDatabase.kt
-        │       │       ├── dao/
-        │       │       │   ├── LibrasAlphabetDao.kt
-        │       │       │   ├── LibrasCategoryDao.kt
-        │       │       │   └── LibrasVideoDao.kt
-        │       │       └── entity/
-        │       │           ├── LibrasAlphabetEntryEntity.kt
-        │       │           ├── LibrasCategoryEntity.kt
-        │       │           ├── LibrasVideoAliasEntity.kt
-        │       │           ├── LibrasVideoEntity.kt
-        │       │           └── LibrasVideoWithRelations.kt
+        │       │   ├── alphabet/           # RoomLibrasAlphabetRepository
+        │       │   ├── catalog/            # RoomLibrasCatalogRepository
+        │       │   ├── history/            # RoomCommunicationHistoryRepository (24h)
+        │       │   └── local/              # LibrasDatabase (Room v3), DAOs e Entities
         │       ├── platform/
-        │       │   ├── audio/
-        │       │   │   └── AndroidTtsEngine.kt
-        │       │   ├── bluetooth/
-        │       │   │   ├── AndroidBleGloveClient.kt
-        │       │   │   ├── BlePermissions.kt
-        │       │   │   └── BleTransportAdapter.kt
-        │       │   ├── haptics/
-        │       │   │   └── AndroidVibrationController.kt
-        │       │   └── storage/
-        │       │       └── AndroidLibrasMediaStorage.kt
+        │       │   ├── audio/              # AndroidTtsEngine
+        │       │   ├── bluetooth/          # AndroidBleGloveClient, permissoes e transporte
+        │       │   ├── haptics/            # AndroidVibrationController
+        │       │   ├── player/             # ExoPlayerVideoEngine (Media3)
+        │       │   ├── storage/            # AndroidLibrasMediaStorage
+        │       │   └── voice/              # AndroidVoiceRecognitionEngine e VoicePermissions
         │       └── presentation/
-        │           ├── theme/
-        │           │   ├── Color.kt
-        │           │   ├── Theme.kt
-        │           │   └── Type.kt
-        │           └── home/
-        │               ├── LibrasConnectScreen.kt
-        │               ├── LibrasConnectUiState.kt
-        │               ├── LibrasConnectViewModel.kt
-        │               ├── LibrasTestTags.kt
-        │               └── components/
-        │                   ├── BleConnectionSheet.kt
-        │                   ├── ConnectionHeader.kt
-        │                   ├── FullscreenTranslationOverlay.kt
-        │                   ├── LibrasVideoPlaceholder.kt
-        │                   ├── SimulationControlSheet.kt
-        │                   └── TranslationPanel.kt
-        ├── test/java/com/librasconnect/
-        │   ├── data/BleGloveRepositoryTest.kt
-        │   ├── domain/bluetooth/GloveMessageParserTest.kt
-        │   ├── domain/bluetooth/Utf8BleDataDecoderTest.kt
-        │   ├── domain/feedback/SpeechFeedbackCoordinatorTest.kt
-        │   ├── platform/bluetooth/AndroidBleGloveClientTest.kt
-        │   └── presentation/home/LibrasConnectViewModelTest.kt
+        │           ├── alphabet/           # LibrasAlphabetScreen e LibrasAlphabetViewModel
+        │           ├── catalog/            # LibrasCatalogScreen e LibrasCatalogViewModel
+        │           ├── components/         # LibrasVideoPlayerCard
+        │           ├── home/               # Comunicacao (Luva + Video + Voz + Historico 24h + Intro reservada)
+        │           ├── navigation/         # AppSection e LibrasAppShell (NavigationBar)
+        │           └── theme/              # Paleta e tipografia do Stitch
+        ├── test/java/com/librasconnect/    # Testes unitarios e de integracao Room SQLite (BundledSQLiteDriver)
         └── androidTest/java/com/librasconnect/
             └── presentation/home/LibrasConnectScreenTest.kt
 ```

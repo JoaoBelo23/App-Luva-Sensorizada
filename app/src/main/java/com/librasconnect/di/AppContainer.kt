@@ -4,6 +4,7 @@ import android.content.Context
 import com.librasconnect.data.BleGloveRepository
 import com.librasconnect.data.alphabet.RoomLibrasAlphabetRepository
 import com.librasconnect.data.catalog.RoomLibrasCatalogRepository
+import com.librasconnect.data.history.RoomCommunicationHistoryRepository
 import com.librasconnect.data.local.LibrasDatabase
 import com.librasconnect.domain.bluetooth.BleDataDecoder
 import com.librasconnect.domain.bluetooth.BleGloveClient
@@ -12,6 +13,7 @@ import com.librasconnect.domain.bluetooth.Utf8BleDataDecoder
 import com.librasconnect.domain.feedback.SpeechEngine
 import com.librasconnect.domain.feedback.SpeechFeedbackCoordinator
 import com.librasconnect.domain.feedback.VibrationController
+import com.librasconnect.domain.repository.CommunicationHistoryRepository
 import com.librasconnect.domain.repository.GloveRepository
 import com.librasconnect.domain.repository.LibrasAlphabetRepository
 import com.librasconnect.domain.repository.LibrasCatalogRepository
@@ -68,6 +70,12 @@ class AppContainer(context: Context) {
         RoomLibrasAlphabetRepository(
             alphabetDao = librasDatabase.alphabetDao(),
             mediaStorage = librasMediaStorage
+        )
+    }
+
+    val communicationHistoryRepository: CommunicationHistoryRepository by lazy {
+        RoomCommunicationHistoryRepository(
+            historyDao = librasDatabase.historyDao()
         )
     }
 

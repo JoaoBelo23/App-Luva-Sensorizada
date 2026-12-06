@@ -1,31 +1,27 @@
 # Arquitetura — Libras Connect
 
-O **Libras Connect** adota **Clean Architecture Simplificada + MVVM com Unidirectional Data Flow (UDF)** em módulo único (`:app`), priorizando baixo acoplamento, testabilidade e velocidade de evolução do MVP sem abstrações desnecessárias.
+O **Libras Connect** adota **Clean Architecture Simplificada + MVVM com Unidirectional Data Flow (UDF)** em módulo único (`:app`), operando de forma **local-first** (sem backend remoto) e com injeção manual de dependências via `AppContainer`.
 
-## Separação de Responsabilidades
+## Separação de Camadas
 
-1. **Apresentação (`presentation/`):** telas Jetpack Compose fiéis à referência visual oficial (`docs/design/`) e `ViewModel` expondo estado imutável via `StateFlow`. Não acessa diretamente `BluetoothGatt`, `TextToSpeech` ou `Vibrator`.
-2. **Domínio (`domain/`):** modelos puros Kotlin (`ConnectionState`, `GloveMessage`), parser de payload (`GloveMessageParser`) e contratos independentes do Android (`BleGloveClient`, `GloveRepository`, e na Etapa 05 os contratos de áudio/vibração).
-3. **Dados (`data/`):** `BleGloveRepository` recebe eventos do `BleGloveClient` (real ou simulado), decodifica o texto pronto e **substitui integralmente** o estado da última mensagem. Sem banco de dados local nem backend remoto.
-4. **Plataforma (`platform/`):** implementações concretas das APIs Android (BLE nativo na Etapa 04; `TextToSpeech` `pt-BR` e `VibratorManager`/`Vibrator` na Etapa 05).
-5. **Injeção de Dependências (`di/`):** `AppContainer` manual instanciado na `LibrasConnectApp`, eliminando boilerplate e tempo extra de compilação no MVP.
+1. **Apresentação (`presentation/`):**
+   - `navigation/`: `LibrasAppShell` com barra inferior entre **Comunicação**, **Catálogo** e **Alfabeto**.
+   - `home/`: `LibrasConnectViewModel` (luva BLE + TTS/vibração) e `VoiceToLibrasViewModel` (reconhecimento manual de voz + correspondência exata + player de vídeo + histórico de 24h + espaço reservado para vídeo introdutório).
+   - `catalog/`: `LibrasCatalogViewModel` e `LibrasCatalogScreen` para categorias clínicas, sinais, expressões alternativas e múltiplas gravações.
+   - `alphabet/`: `LibrasAlphabetViewModel` e `LibrasAlphabetScreen` (`A–Z`), 100% independente do catálogo médico.
+   - `components/`: `LibrasVideoPlayerCard` reutilizável sobre Media3.
+2. **Domínio (`domain/`):**
+   - Modelos e contratos puros em Kotlin (`LibrasSign`, `LibrasSignAlias`, `LibrasVideo`, `LibrasAlphabetEntry`, `CommunicationHistoryEntry`), `ExpressionNormalizer` + `ExpressionMatcher` determinístico exato, `SpeechFeedbackCoordinator` e `LibrasVideoPlaybackCoordinator`.
+3. **Dados (`data/`):**
+   - `BleGloveRepository` (fluxo BLE da luva).
+   - `LibrasDatabase` (Room `v3` com migrações `MIGRATION_1_2` e `MIGRATION_2_3`), `RoomLibrasCatalogRepository`, `RoomLibrasAlphabetRepository` e `RoomCommunicationHistoryRepository`.
+4. **Plataforma (`platform/`):**
+   - `AndroidBleGloveClient`, `AndroidTtsEngine`, `AndroidVibrationController`, `AndroidVoiceRecognitionEngine`, `ExoPlayerVideoEngine` e `AndroidLibrasMediaStorage` (`<filesDir>/libras_media/`).
 
-## Diagrama de Camadas
+## Regras Arquiteturais Essenciais
 
-```mermaid
-flowchart TD
-    UI["Apresentacao (Compose + ViewModel)"] --> Repo["GloveRepository (Dominio)"]
-    UI -->|"Somente por clique do usuario"| Feedback["SpeechFeedbackCoordinator (Etapa 05)"]
-    Repo --> ImplRepo["BleGloveRepository (Dados)"]
-    ImplRepo --> Parser["GloveMessageParser (Dominio)"]
-    ImplRepo --> BleContract["BleGloveClient (Contrato)"]
-    BleReal["AndroidBleGloveClient (Etapa 04)"] -.-> BleContract
-    BleSim["SimulatedBleGloveClient (Desenvolvimento)"] -.-> BleContract
-```
-
-## Regras Arquiteturais Invioláveis
-
-- **Reconhecimento exclusivo no ESP32:** o app nunca analisa sensores, gestos, movimentos nem tenta montar palavras a partir de letras recebidas.
-- **Substituição integral da mensagem:** toda nova mensagem válida substitui completamente o texto atualmente exibido (`A` -> `B` -> `CASA`).
-- **Áudio exclusivamente sob demanda:** o recebimento de mensagens via Bluetooth/fonte simulada nunca dispara `TextToSpeech` automaticamente.
-- **Vibração vinculada ao estado real do TTS:** inicia no callback real de início da fala e encerra imediatamente em conclusão, erro, interrupção ou cancelamento (nunca por temporizador estimado).
+- **Isolamento da Luva BLE:** o recebimento de mensagens do ESP32 substitui integralmente o texto exibido e aciona TTS/vibração apenas quando o controle de áudio está `ON`.
+- **Segurança Clínica na Correspondência:** `ExpressionMatcher` utiliza apenas igualdade exata normalizada (`pt-BR`), exigindo sinal ativo com arquivo físico válido e rejeitando substrings parciais ou negações.
+- **Sem Ambiguidade entre Sinais:** um mesmo `LibrasSign` pode ter múltiplas gravações (`LibrasVideo`) e múltiplos aliases (`LibrasSignAlias`), mas uma expressão normalizada nunca pode pertencer a dois sinais distintos.
+- **Reprodução Única e Ciclo de Vida:** apenas um vídeo pode tocar por vez; trocas de vídeo substituem imediatamente o item na mesma engine e eventos `ON_STOP`/troca de aba pausam vídeos e encerram escuta de microfone.
+- **Privacidade no Histórico:** registros expiram automaticamente após 24h com base em timestamps persistidos no SQLite, sem gravar áudio, sem duplicar `.mp4` e sem registrar falas em logs.

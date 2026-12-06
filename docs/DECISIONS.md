@@ -56,3 +56,25 @@ Este arquivo registra as decisões técnicas relevantes do **Libras Connect** em
 - **Contexto:** O aplicativo possui uma referência visual oficial criada no Stitch que ainda será adicionada ao repositório.
 - **Decisão:** Reservar `docs/design/` para a imagem de referência e não inventar layout alternativo antes do arquivo estar disponível.
 - **Consequências:** Evita retrabalho de UI e assegura fidelidade exata de cores, proporções, botões e hierarquia na Etapa 03.
+
+
+## ADR-007 — Separação entre Conceito (`LibrasSign`), Expressões (`LibrasSignAlias`) e Gravações (`LibrasVideo`)
+- **Data:** 2026-12-06
+- **Status:** Aceita
+- **Contexto:** Na demonstração e em evoluções com bases como o V-LIBRASIL, um mesmo sinal clínico pode possuir gravações válidas de diferentes articuladores, mas expressões em português não podem gerar correspondência ambígua entre conceitos diferentes.
+- **Decisão:** Evoluir o Room (`v1 → v2`) separando `libras_signs`, `libras_sign_aliases` (com índice `UNIQUE` global em `normalized_expression`) e `libras_videos` (múltiplas variantes por sinal com seleção inicial determinística `isPrimary -> displayOrder -> id`).
+- **Consequências:** Permite múltiplas gravações por sinal sem remover a restrição de unicidade semântica entre sinais distintos.
+
+## ADR-008 — Correspondência Determinística Exata e Reconhecimento de Voz Manual
+- **Data:** 2026-12-06
+- **Status:** Aceita
+- **Contexto:** Em comunicação clínica, correspondência aproximada/fuzzy ou por substring parcial pode exibir sinal de sentido oposto (ex.: negações como *"Não estou com dor"*).
+- **Decisão:** Adotar reconhecimento de voz manual por clique único (`SpeechRecognizer` `pt-BR`), manter sempre o texto reconhecido visível e reproduzir vídeo somente quando houver igualdade exata normalizada com sinal ativo cujo arquivo exista em disco.
+- **Consequências:** Zero falsos-positivos clínicos; quando uma frase longa não possui sinal cadastrado, o texto em português garante a compreensão escrita e o app orienta expressões mais curtas.
+
+## ADR-009 — Histórico Local Temporário com Expiração de 24 Horas e Espaço Reservado de Instruções em Libras
+- **Data:** 2026-12-06
+- **Status:** Aceita
+- **Contexto:** A pessoa usuária precisa rever sinais recentes sem transformar o aplicativo em prontuário médico permanente, e o vídeo introdutório em Libras precisa de validação linguística antes de ser publicado.
+- **Decisão:** Persistir o histórico apenas localmente (`Room v3`) com `expires_at = created_at + 24h`, expurgando registros vencidos na inicialização e antes de consultas/gravações (sem duplicar vídeos nem gravar áudio), e reservar na interface o espaço documentado para o futuro vídeo introdutório oficial em Libras sem usar vídeo fictício.
+- **Consequências:** Preserva privacidade e armazenamento local enxuto, deixando a estrutura pronta para as próximas turmas.

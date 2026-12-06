@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onAppForegroundChanged(true)
+        voiceViewModel.onAppResumed()
     }
 
     override fun onStop() {

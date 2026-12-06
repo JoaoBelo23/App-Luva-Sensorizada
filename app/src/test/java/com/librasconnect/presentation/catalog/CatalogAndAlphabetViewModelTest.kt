@@ -58,7 +58,7 @@ class CatalogAndAlphabetViewModelTest {
             context = fakeContext,
             name = dbFile.absolutePath
         )
-            .addMigrations(LibrasDatabase.MIGRATION_1_2)
+            .addMigrations(LibrasDatabase.MIGRATION_1_2, LibrasDatabase.MIGRATION_2_3)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()

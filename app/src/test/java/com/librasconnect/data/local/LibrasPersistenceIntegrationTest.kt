@@ -51,7 +51,7 @@ class LibrasPersistenceIntegrationTest {
             context = fakeContext,
             name = dbFile.absolutePath
         )
-            .addMigrations(LibrasDatabase.MIGRATION_1_2)
+            .addMigrations(LibrasDatabase.MIGRATION_1_2, LibrasDatabase.MIGRATION_2_3)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
@@ -195,12 +195,12 @@ class LibrasPersistenceIntegrationTest {
                 conn.execSQL("PRAGMA user_version = 1")
             }
 
-            // 2. Abre o banco v1 com Room v2 + MIGRATION_1_2 (dispara migracao + validacao estrita de schema do Room)
+            // 2. Abre o banco v1 com Room v3 + MIGRATION_1_2 + MIGRATION_2_3 (dispara migracoes + validacao estrita de schema do Room)
             val migratedDb = Room.databaseBuilder<LibrasDatabase>(
                 context = fakeContext,
                 name = legacyDbFile.absolutePath
             )
-                .addMigrations(LibrasDatabase.MIGRATION_1_2)
+                .addMigrations(LibrasDatabase.MIGRATION_1_2, LibrasDatabase.MIGRATION_2_3)
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

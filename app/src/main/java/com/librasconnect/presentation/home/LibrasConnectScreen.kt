@@ -24,12 +24,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.librasconnect.domain.bluetooth.BleFramingMode
+import com.librasconnect.domain.model.CommunicationHistoryEntry
 import com.librasconnect.domain.model.ConnectionState
 import com.librasconnect.platform.bluetooth.BlePermissions
 import com.librasconnect.platform.voice.VoicePermissions
 import com.librasconnect.presentation.home.components.BleConnectionSheet
+import com.librasconnect.presentation.home.components.CommunicationHistorySheet
 import com.librasconnect.presentation.home.components.ConnectionHeader
 import com.librasconnect.presentation.home.components.FullscreenTranslationOverlay
+import com.librasconnect.presentation.home.components.IntroLibrasPlaceholderDialog
 import com.librasconnect.presentation.home.components.LibrasVideoPanel
 import com.librasconnect.presentation.home.components.SimulationControlSheet
 import com.librasconnect.presentation.home.components.TranslationPanel
@@ -110,6 +113,13 @@ fun LibrasConnectRoute(
         onVideoReplay = { voiceViewModel?.onReplayVideo() },
         onSelectVideoVariant = { id -> voiceViewModel?.onSelectVariant(id) },
         onCloseVideo = { voiceViewModel?.onCloseVideo() },
+        onOpenHistory = { voiceViewModel?.onOpenHistory() },
+        onDismissHistory = { voiceViewModel?.onDismissHistory() },
+        onReopenHistoryEntry = { entry -> voiceViewModel?.onReopenHistoryEntry(entry) },
+        onDeleteHistoryEntry = { id -> voiceViewModel?.onDeleteHistoryEntry(id) },
+        onClearHistory = { voiceViewModel?.onClearHistory() },
+        onOpenIntroPlaceholder = { voiceViewModel?.onOpenIntroPlaceholder() },
+        onDismissIntroPlaceholder = { voiceViewModel?.onDismissIntroPlaceholder() },
         applyNavigationBarsPadding = applyNavigationBarsPadding,
         modifier = modifier
     )
@@ -140,6 +150,13 @@ fun LibrasConnectScreen(
     onVideoReplay: () -> Unit = {},
     onSelectVideoVariant: (Long) -> Unit = {},
     onCloseVideo: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onDismissHistory: () -> Unit = {},
+    onReopenHistoryEntry: (CommunicationHistoryEntry) -> Unit = {},
+    onDeleteHistoryEntry: (Long) -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onOpenIntroPlaceholder: () -> Unit = {},
+    onDismissIntroPlaceholder: () -> Unit = {},
     applyNavigationBarsPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -216,6 +233,8 @@ fun LibrasConnectScreen(
                         uiState = voiceUiState,
                         onMicClick = onVoiceMicClick,
                         onCancelListening = onCancelVoiceListening,
+                        onOpenHistory = onOpenHistory,
+                        onOpenIntroPlaceholder = onOpenIntroPlaceholder,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -223,6 +242,22 @@ fun LibrasConnectScreen(
                 }
             }
         }
+    }
+
+    if (voiceUiState.isHistoryVisible) {
+        CommunicationHistorySheet(
+            entries = voiceUiState.historyEntries,
+            onReopenEntry = onReopenHistoryEntry,
+            onDeleteEntry = onDeleteHistoryEntry,
+            onClearAll = onClearHistory,
+            onDismiss = onDismissHistory
+        )
+    }
+
+    if (voiceUiState.isIntroPlaceholderVisible) {
+        IntroLibrasPlaceholderDialog(
+            onDismiss = onDismissIntroPlaceholder
+        )
     }
 
     if (uiState.isBleSheetVisible) {

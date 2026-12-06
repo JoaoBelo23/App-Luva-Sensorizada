@@ -868,3 +868,27 @@ Para manter entregas curtas, compiláveis, testáveis e seguras (sem quebrar o q
 | **Etapa 09 — Seção Independente do Alfabeto em Libras (`A–Z`)** | Implementar `LibrasAlphabetViewModel` e `LibrasAlphabetScreen` com grade `A–Z`, visualização por imagem ou vídeo e importação/substituição/remoção de arquivos por letra. | Consulta completa do alfabeto em Libras funcionando de forma 100% independente do catálogo médico e da luva BLE. |
 | **Etapa 10 — Comunicação por Voz (Ouvinte -> Texto + Vídeo em Libras)** | Adicionar `RECORD_AUDIO` + `<queries>`; implementar `AndroidVoiceRecognitionEngine`, `VoiceToLibrasViewModel` e `VoiceToLibrasPanel` abaixo do painel de vídeos na tela principal, integrando os 7 estados e o `LibrasVideoPanel`. | Fluxo bidirecional completo: pessoa ouvinte fala -> texto aparece e permanece visível -> vídeo correspondente em Libras toca se houver alias ativo (ou apenas texto quando não houver). |
 | **Etapa 11 — Estabilização Integrada e Validação em Dispositivo Físico** | Testes integrados de ciclo de vida (BLE + TTS + Vibração + Microfone + ExoPlayer + Room), revisão de privacidade/offline e validação prática no smartphone com a luva física. | Versão bidirecional completa validada em hardware real. |
+
+
+---
+
+# Consolidação da Etapa 08 — Implementação Funcional Bidirecional
+
+## 20. Estado Implementado na Etapa 08
+
+1. **Evolução do Banco Local (`LibrasDatabase` `v1 → v2 → v3`):**
+   - **`v2` (`MIGRATION_1_2`):** separação estrutural entre conceito/sinal (`LibrasSignEntity`), expressões em português (`LibrasSignAliasEntity` com unicidade global de `normalized_expression` entre sinais distintos) e gravações/variantes de vídeo (`LibrasVideoEntity`, permitindo múltiplos articuladores para o mesmo sinal com seleção inicial determinística `isPrimary -> displayOrder -> id`).
+   - **`v3` (`MIGRATION_2_3`):** adição da tabela `communication_history` (`CommunicationHistoryEntity`) para histórico temporário local das falas reconhecidas com expiração automática após **24 horas** baseada em timestamps persistidos (`expires_at <= now`), sem duplicar vídeos `.mp4`, sem gravar áudio e sem registrar falas em logs.
+2. **Player Local de Vídeos (`LibrasVideoPlaybackCoordinator` + `ExoPlayerVideoEngine`):**
+   - Baseado em Jetpack Media3 (`1.6.1`), operando sobre instância ativa única por contexto com autoplay, repetição contínua (`REPEAT_MODE_ONE`), pausa/retomada, replay imediato (`seekTo(0L)`), `RESIZE_MODE_FIT` (sem restrição ao número de mãos ou movimentos corporais) e liberação segura no ciclo de vida.
+3. **Reconhecimento de Voz Manual (`AndroidVoiceRecognitionEngine` + `VoiceToLibrasViewModel`):**
+   - Acionado exclusivamente por botão (sem escuta contínua), interrompendo eventual fala TTS ativa antes de abrir o microfone.
+   - Mantém o texto reconhecido sempre visível; em caso de correspondência exata normalizada com sinal ativo e arquivo válido, reproduz o vídeo correspondente; sem correspondência, encerra qualquer vídeo anterior e orienta o uso de expressões curtas e objetivas.
+4. **Navegação Inferior e Áreas Dedicadas (`LibrasAppShell`):**
+   - Três áreas organizadas na barra inferior: **Comunicação**, **Catálogo** (7 categorias médicas, busca, cadastro via SAF e variantes de gravação) e **Alfabeto (`A–Z`)** (totalmente independente do catálogo médico).
+5. **Espaço Reservado para Vídeo Introdutório em Libras (`IntroLibrasPlaceholderDialog`):**
+   - Estrutura de interface reservada e documentada para receber futuramente o vídeo oficial validado de apresentação e instruções em Libras (sem uso de vídeo genérico/fictício e sem gerenciamento de mídia nesta etapa).
+6. **Pendências Documentadas para Validação Prática e Continuidade Futura:**
+   - Seleção, curadoria e importação manual no aplicativo dos vídeos médicos validados (pelo menos 15 sinais prioritários para a demonstração).
+   - Gravação, validação linguística em Libras e integração futura do vídeo introdutório oficial.
+   - Testes integrados em smartphone físico (microfone real + `SpeechRecognizer` `pt-BR`, vídeos MP4 reais no Media3 e convivência simultânea com o ESP32 via BLE).

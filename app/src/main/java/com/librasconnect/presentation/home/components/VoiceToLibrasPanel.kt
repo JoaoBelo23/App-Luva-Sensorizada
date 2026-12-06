@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.SignLanguage
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +42,8 @@ fun VoiceToLibrasPanel(
     uiState: VoiceToLibrasUiState,
     onMicClick: () -> Unit,
     onCancelListening: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenIntroPlaceholder: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isListening = uiState.status == VoiceUiStatus.LISTENING
@@ -187,6 +192,40 @@ fun VoiceToLibrasPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = LibrasColors.ErrorDot,
                     modifier = Modifier.testTag(LibrasTestTags.VOICE_ERROR_NOTICE)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssistChip(
+                    onClick = onOpenHistory,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        val count = uiState.historyEntries.size
+                        Text(if (count > 0) "Histórico 24h ($count)" else "Histórico 24h")
+                    }
+                )
+
+                AssistChip(
+                    onClick = onOpenIntroPlaceholder,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.SignLanguage,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Apresentação em Libras") }
                 )
             }
         }

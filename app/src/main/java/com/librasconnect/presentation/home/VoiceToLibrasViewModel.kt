@@ -5,16 +5,20 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.librasconnect.di.AppContainer
 import com.librasconnect.domain.catalog.ExpressionMatchResult
+import com.librasconnect.domain.model.CommunicationHistoryEntry
 import com.librasconnect.domain.model.LibrasVideo
 import com.librasconnect.domain.player.LibrasVideoPlaybackCoordinator
+import com.librasconnect.domain.repository.CommunicationHistoryRepository
 import com.librasconnect.domain.repository.LibrasCatalogRepository
 import com.librasconnect.domain.voice.VoiceEngineEvent
 import com.librasconnect.domain.voice.VoiceErrorReason
 import com.librasconnect.domain.voice.VoiceRecognitionEngine
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,6 +27,7 @@ class VoiceToLibrasViewModel(
     private val catalogRepository: LibrasCatalogRepository,
     private val voiceEngine: VoiceRecognitionEngine,
     private val playerCoordinator: LibrasVideoPlaybackCoordinator,
+    private val historyRepository: CommunicationHistoryRepository? = null,
     private val stopTtsBeforeMic: () -> Unit = {},
     private val onInteractionResolved: (suspend (recognizedText: String, match: ExpressionMatchResult?) -> Unit)? = null
 ) : ViewModel() {
@@ -35,7 +40,9 @@ class VoiceToLibrasViewModel(
         val matchedSignTitle: String? = null,
         val availableVariants: List<LibrasVideo> = emptyList(),
         val noMatchNotice: String? = null,
-        val errorMessage: String? = null
+        val errorMessage: String? = null,
+        val isHistoryVisible: Boolean = false,
+        val isIntroPlaceholderVisible: Boolean = false
     )
 
     private val internalState = MutableStateFlow(InternalVoiceState())
@@ -43,10 +50,14 @@ class VoiceToLibrasViewModel(
     val platformPlayerInstance: Any?
         get() = playerCoordinator.platformPlayerInstance
 
+    private val historyFlow: Flow<List<CommunicationHistoryEntry>> =
+        historyRepository?.observeRecentEntries() ?: flowOf(emptyList())
+
     val uiState: StateFlow<VoiceToLibrasUiState> = combine(
         internalState,
-        playerCoordinator.state
-    ) { voice, playback ->
+        playerCoordinator.state,
+        historyFlow
+    ) { voice, playback, history ->
         VoiceToLibrasUiState(
             status = voice.status,
             partialTranscript = voice.partialTranscript,
@@ -56,7 +67,10 @@ class VoiceToLibrasViewModel(
             availableVariants = voice.availableVariants,
             noMatchNotice = voice.noMatchNotice,
             errorMessage = voice.errorMessage,
-            playbackState = playback
+            playbackState = playback,
+            historyEntries = history,
+            isHistoryVisible = voice.isHistoryVisible,
+            isIntroPlaceholderVisible = voice.isIntroPlaceholderVisible
         )
     }.stateIn(
         scope = viewModelScope,
@@ -68,6 +82,15 @@ class VoiceToLibrasViewModel(
 
     init {
         voiceEngine.setListener(::handleVoiceEvent)
+        viewModelScope.launch {
+            historyRepository?.purgeExpired()
+        }
+    }
+
+    fun onAppResumed() {
+        viewModelScope.launch {
+            historyRepository?.purgeExpired()
+        }
     }
 
     fun onMicButtonClick(hasRecordAudioPermission: Boolean) {
@@ -141,9 +164,65 @@ class VoiceToLibrasViewModel(
         }
     }
 
-    /**
-     * Permite reabrir diretamente um sinal/video (ex.: a partir do historico).
-     */
+    fun onOpenHistory() {
+        viewModelScope.launch {
+            historyRepository?.purgeExpired()
+        }
+        internalState.update { it.copy(isHistoryVisible = true) }
+    }
+
+    fun onDismissHistory() {
+        internalState.update { it.copy(isHistoryVisible = false) }
+    }
+
+    fun onReopenHistoryEntry(entry: CommunicationHistoryEntry) {
+        internalState.update { it.copy(isHistoryVisible = false) }
+        val videoPath = entry.videoRelativePath
+        if (!videoPath.isNullOrBlank()) {
+            openSignVideo(
+                recognizedText = entry.recognizedText,
+                signId = entry.matchedSignId,
+                signTitle = entry.matchedSignTitle ?: "Sinal em Libras",
+                relativeVideoPath = videoPath,
+                videoId = entry.videoId
+            )
+        } else {
+            playerCoordinator.stopAndClear()
+            internalState.update {
+                it.copy(
+                    status = VoiceUiStatus.IDLE,
+                    partialTranscript = null,
+                    recognizedText = entry.recognizedText,
+                    matchedSignId = null,
+                    matchedSignTitle = null,
+                    availableVariants = emptyList(),
+                    noMatchNotice = "Ainda não há vídeo em Libras cadastrado para esta expressão.",
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun onDeleteHistoryEntry(entryId: Long) {
+        viewModelScope.launch {
+            historyRepository?.deleteEntry(entryId)
+        }
+    }
+
+    fun onClearHistory() {
+        viewModelScope.launch {
+            historyRepository?.clearAll()
+        }
+    }
+
+    fun onOpenIntroPlaceholder() {
+        internalState.update { it.copy(isIntroPlaceholderVisible = true) }
+    }
+
+    fun onDismissIntroPlaceholder() {
+        internalState.update { it.copy(isIntroPlaceholderVisible = false) }
+    }
+
     fun openSignVideo(
         recognizedText: String,
         signId: Long?,
@@ -188,7 +267,6 @@ class VoiceToLibrasViewModel(
     }
 
     private fun startListeningInternal() {
-        // Interrompe imediatamente eventual fala TTS antes de abrir o microfone
         stopTtsBeforeMic()
 
         if (!voiceEngine.isAvailable) {
@@ -300,7 +378,6 @@ class VoiceToLibrasViewModel(
                     signTitle = match.sign.title
                 )
             } else {
-                // Garante que nenhum video anterior continue aberto para uma nova fala sem match
                 playerCoordinator.stopAndClear()
                 val wordCount = primaryText.split(Regex("\\s+")).count { it.isNotBlank() }
                 val notice = if (wordCount > 5) {
@@ -321,6 +398,13 @@ class VoiceToLibrasViewModel(
                 }
             }
 
+            historyRepository?.recordInteraction(
+                recognizedText = primaryText,
+                matchedSignId = match?.sign?.id,
+                matchedSignTitle = match?.sign?.title,
+                videoRelativePath = match?.primaryVideo?.videoPath,
+                videoId = match?.primaryVideo?.id
+            )
             onInteractionResolved?.invoke(primaryText, match)
         }
     }
@@ -343,6 +427,7 @@ class VoiceToLibrasViewModel(
                         catalogRepository = container.librasCatalogRepository,
                         voiceEngine = container.createVoiceRecognitionEngine(),
                         playerCoordinator = container.createVideoPlaybackCoordinator(),
+                        historyRepository = container.communicationHistoryRepository,
                         stopTtsBeforeMic = container.speechFeedbackCoordinator::stopCurrentPlayback
                     ) as T
                 }

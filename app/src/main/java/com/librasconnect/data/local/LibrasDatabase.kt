@@ -8,9 +8,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.execSQL
+import com.librasconnect.data.local.dao.CommunicationHistoryDao
 import com.librasconnect.data.local.dao.LibrasAlphabetDao
 import com.librasconnect.data.local.dao.LibrasCategoryDao
 import com.librasconnect.data.local.dao.LibrasSignDao
+import com.librasconnect.data.local.entity.CommunicationHistoryEntity
 import com.librasconnect.data.local.entity.LibrasAlphabetEntryEntity
 import com.librasconnect.data.local.entity.LibrasCategoryEntity
 import com.librasconnect.data.local.entity.LibrasSignAliasEntity
@@ -26,9 +28,10 @@ import com.librasconnect.domain.model.LibrasCategory
         LibrasSignEntity::class,
         LibrasSignAliasEntity::class,
         LibrasVideoEntity::class,
-        LibrasAlphabetEntryEntity::class
+        LibrasAlphabetEntryEntity::class,
+        CommunicationHistoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class LibrasDatabase : RoomDatabase() {
@@ -36,6 +39,7 @@ abstract class LibrasDatabase : RoomDatabase() {
     abstract fun categoryDao(): LibrasCategoryDao
     abstract fun signDao(): LibrasSignDao
     abstract fun alphabetDao(): LibrasAlphabetDao
+    abstract fun historyDao(): CommunicationHistoryDao
 
     companion object {
         const val DATABASE_NAME = "libras_connect.db"
@@ -55,15 +59,56 @@ abstract class LibrasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Evolucao Room v2 -> v3:
+         * Adiciona tabela local communication_history com expiracao automatica de 24 horas.
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                executeMigration2To3(db::execSQL)
+            }
+
+            override fun migrate(connection: SQLiteConnection) {
+                executeMigration2To3(connection::execSQL)
+            }
+        }
+
         fun create(context: Context): LibrasDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 LibrasDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
+}
+
+private fun executeMigration2To3(exec: (String) -> Unit) {
+    exec(
+        """
+        CREATE TABLE IF NOT EXISTS `communication_history` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `recognized_text` TEXT NOT NULL,
+            `matched_sign_id` INTEGER,
+            `matched_sign_title` TEXT,
+            `video_relative_path` TEXT,
+            `video_id` INTEGER,
+            `created_at` INTEGER NOT NULL,
+            `expires_at` INTEGER NOT NULL,
+            FOREIGN KEY(`matched_sign_id`) REFERENCES `libras_signs`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+        )
+        """.trimIndent()
+    )
+    exec(
+        "CREATE INDEX IF NOT EXISTS `index_communication_history_matched_sign_id` ON `communication_history` (`matched_sign_id`)"
+    )
+    exec(
+        "CREATE INDEX IF NOT EXISTS `index_communication_history_expires_at` ON `communication_history` (`expires_at`)"
+    )
+    exec(
+        "CREATE INDEX IF NOT EXISTS `index_communication_history_created_at` ON `communication_history` (`created_at`)"
+    )
 }
 
 private data class LegacyV1VideoRow(
