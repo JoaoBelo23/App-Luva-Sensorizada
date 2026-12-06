@@ -1,69 +1,80 @@
 package com.librasconnect.domain.catalog
 
+import com.librasconnect.domain.model.LibrasSign
 import com.librasconnect.domain.model.LibrasVideo
 
 data class ExpressionMatchResult(
     val matchedInput: String,
     val normalizedExpression: String,
-    val video: LibrasVideo
+    val sign: LibrasSign,
+    val primaryVideo: LibrasVideo,
+    val availableVideos: List<LibrasVideo>
 )
 
 /**
- * Mecanismo deterministico de correspondencia exata normalizada.
+ * Mecanismo deterministico de correspondencia exata normalizada sobre sinais (LibrasSign).
  *
- * Regras de seguranca clinica:
+ * Regras de seguranca:
  * - Nunca faz correspondencia aproximada, semantica ou por substring solta.
- * - Ignora videos inativos ou com arquivo de video ausente.
- * - Nao associa automaticamente expressoes desconhecidas a nenhum video.
+ * - Exige sinal ativo com ao menos uma gravacao ativa cujo arquivo fisico exista em disco.
+ * - Seleciona deterministicamente a gravacao inicial (isPrimary -> displayOrder -> id)
+ *   e expoe as demais gravacoes validas do mesmo sinal em [ExpressionMatchResult.availableVideos].
  */
 class ExpressionMatcher(
     private val normalizer: ExpressionNormalizer = ExpressionNormalizer,
     private val isVideoFileAvailable: (String) -> Boolean = { it.isNotBlank() }
 ) {
 
-    fun match(input: String, videos: List<LibrasVideo>): ExpressionMatchResult? =
-        matchCandidates(listOf(input), videos)
+    fun match(input: String, signs: List<LibrasSign>): ExpressionMatchResult? =
+        matchCandidates(listOf(input), signs)
 
     fun matchCandidates(
         candidates: List<String>,
-        videos: List<LibrasVideo>
+        signs: List<LibrasSign>
     ): ExpressionMatchResult? {
-        if (candidates.isEmpty() || videos.isEmpty()) return null
+        if (candidates.isEmpty() || signs.isEmpty()) return null
 
-        val eligibleVideos = videos.filter { video ->
-            video.isActive &&
-                video.videoPath.isNotBlank() &&
-                isVideoFileAvailable(video.videoPath)
+        val eligibleSignsWithVideos = signs.mapNotNull { sign ->
+            if (!sign.isActive) return@mapNotNull null
+            val validVideos = sign.availableVideos(isVideoFileAvailable)
+            if (validVideos.isEmpty()) null else sign to validVideos
         }
-        if (eligibleVideos.isEmpty()) return null
+        if (eligibleSignsWithVideos.isEmpty()) return null
 
         for (candidate in candidates) {
             val normalizedCandidate = normalizer.normalize(candidate)
             if (normalizedCandidate.isEmpty()) continue
 
-            // 1. Prioridade: correspondencia exata em aliases cadastrados
-            val byAlias = eligibleVideos.firstOrNull { video ->
-                video.aliases.any { alias ->
+            // 1. Prioridade: correspondencia exata em aliases cadastrados do sinal
+            val byAlias = eligibleSignsWithVideos.firstOrNull { (sign, _) ->
+                sign.aliases.any { alias ->
                     alias.normalizedExpression == normalizedCandidate
                 }
             }
             if (byAlias != null) {
+                val (matchedSign, validVideos) = byAlias
                 return ExpressionMatchResult(
                     matchedInput = candidate,
                     normalizedExpression = normalizedCandidate,
-                    video = byAlias
+                    sign = matchedSign,
+                    primaryVideo = validVideos.first(),
+                    availableVideos = validVideos
                 )
             }
 
-            // 2. Correspondencia exata com o proprio titulo normalizado do video ativo
-            val byTitle = eligibleVideos.firstOrNull { video ->
-                normalizer.normalize(video.title) == normalizedCandidate
+            // 2. Correspondencia exata com o titulo normalizado do sinal ativo
+            val byTitle = eligibleSignsWithVideos.firstOrNull { (sign, _) ->
+                val signNormTitle = sign.normalizedTitle.ifEmpty { normalizer.normalize(sign.title) }
+                signNormTitle == normalizedCandidate
             }
             if (byTitle != null) {
+                val (matchedSign, validVideos) = byTitle
                 return ExpressionMatchResult(
                     matchedInput = candidate,
                     normalizedExpression = normalizedCandidate,
-                    video = byTitle
+                    sign = matchedSign,
+                    primaryVideo = validVideos.first(),
+                    availableVideos = validVideos
                 )
             }
         }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import com.librasconnect.data.alphabet.RoomLibrasAlphabetRepository
 import com.librasconnect.data.catalog.RoomLibrasCatalogRepository
 import com.librasconnect.domain.model.LibrasAlphabetEntry
@@ -28,6 +29,7 @@ import java.nio.file.Files
 class LibrasPersistenceIntegrationTest {
 
     private lateinit var tempDir: File
+    private lateinit var fakeContext: Context
     private lateinit var database: LibrasDatabase
     private lateinit var mediaStorage: AndroidLibrasMediaStorage
     private lateinit var catalogRepository: RoomLibrasCatalogRepository
@@ -37,7 +39,7 @@ class LibrasPersistenceIntegrationTest {
     fun setUp() {
         tempDir = Files.createTempDirectory("libras_room_test").toFile()
         val dbFile = File(tempDir, "test_libras.db")
-        val fakeContext: Context = object : ContextWrapper(null) {
+        fakeContext = object : ContextWrapper(null) {
             override fun getApplicationContext(): Context = this
             override fun getDatabasePath(name: String): File {
                 val candidate = File(name)
@@ -49,6 +51,7 @@ class LibrasPersistenceIntegrationTest {
             context = fakeContext,
             name = dbFile.absolutePath
         )
+            .addMigrations(LibrasDatabase.MIGRATION_1_2)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
@@ -61,7 +64,7 @@ class LibrasPersistenceIntegrationTest {
 
         catalogRepository = RoomLibrasCatalogRepository(
             categoryDao = database.categoryDao(),
-            videoDao = database.videoDao(),
+            signDao = database.signDao(),
             mediaStorage = mediaStorage,
             clock = { 10_000L }
         )
@@ -78,6 +81,159 @@ class LibrasPersistenceIntegrationTest {
         database.close()
         tempDir.deleteRecursively()
     }
+
+    @Test
+    fun `migracao Room v1 para v2 preserva categorias sinais multiplas gravacoes aliases e alfabeto`() =
+        runTest {
+            val legacyDbFile = File(tempDir, "legacy_v1.db")
+            val driver = BundledSQLiteDriver()
+
+            // 1. Constroi banco real no schema exato da v1 (Etapa 07) com dados populados
+            driver.open(legacyDbFile.absolutePath).use { conn ->
+                conn.execSQL("PRAGMA foreign_keys = ON")
+                conn.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `libras_categories` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `description` TEXT,
+                        `display_order` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                conn.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_libras_categories_name` ON `libras_categories` (`name`)"
+                )
+                conn.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `libras_videos` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT,
+                        `category_id` INTEGER NOT NULL,
+                        `video_path` TEXT NOT NULL,
+                        `thumbnail_path` TEXT,
+                        `is_active` INTEGER NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        FOREIGN KEY(`category_id`) REFERENCES `libras_categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+                conn.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_libras_videos_category_id` ON `libras_videos` (`category_id`)"
+                )
+                conn.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_libras_videos_is_active` ON `libras_videos` (`is_active`)"
+                )
+                conn.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `libras_video_aliases` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `video_id` INTEGER NOT NULL,
+                        `expression` TEXT NOT NULL,
+                        `normalized_expression` TEXT NOT NULL,
+                        FOREIGN KEY(`video_id`) REFERENCES `libras_videos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                conn.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_libras_video_aliases_video_id` ON `libras_video_aliases` (`video_id`)"
+                )
+                conn.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_libras_video_aliases_normalized_expression` ON `libras_video_aliases` (`normalized_expression`)"
+                )
+                conn.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_libras_video_aliases_video_id_normalized_expression` ON `libras_video_aliases` (`video_id`, `normalized_expression`)"
+                )
+                conn.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `libras_alphabet_entries` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `letter` TEXT NOT NULL,
+                        `image_path` TEXT,
+                        `video_path` TEXT,
+                        `description` TEXT,
+                        `is_active` INTEGER NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                conn.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_libras_alphabet_entries_letter` ON `libras_alphabet_entries` (`letter`)"
+                )
+                conn.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_libras_alphabet_entries_is_active` ON `libras_alphabet_entries` (`is_active`)"
+                )
+
+                // Dados legados v1
+                conn.execSQL(
+                    "INSERT INTO `libras_categories` (`id`, `name`, `description`, `display_order`) VALUES (1, 'Sintomas', 'Relatos clínicos', 1)"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_videos` (`id`, `title`, `description`, `category_id`, `video_path`, `thumbnail_path`, `is_active`, `created_at`, `updated_at`) VALUES (10, 'Dor', 'Sinal de dor', 1, 'catalog/videos/dor_v1.mp4', NULL, 1, 5000, 5000)"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_videos` (`id`, `title`, `description`, `category_id`, `video_path`, `thumbnail_path`, `is_active`, `created_at`, `updated_at`) VALUES (11, 'DOR', 'Segundo articulador', 1, 'catalog/videos/dor_v2.mp4', NULL, 1, 5100, 5100)"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_videos` (`id`, `title`, `description`, `category_id`, `video_path`, `thumbnail_path`, `is_active`, `created_at`, `updated_at`) VALUES (20, 'Febre', NULL, 1, 'catalog/videos/febre_v1.mp4', NULL, 1, 5200, 5200)"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_video_aliases` (`video_id`, `expression`, `normalized_expression`) VALUES (10, 'Estou com dor.', 'estou com dor')"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_video_aliases` (`video_id`, `expression`, `normalized_expression`) VALUES (11, 'Sinto dor', 'sinto dor')"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_video_aliases` (`video_id`, `expression`, `normalized_expression`) VALUES (20, 'Estou com febre', 'estou com febre')"
+                )
+                conn.execSQL(
+                    "INSERT INTO `libras_alphabet_entries` (`letter`, `image_path`, `video_path`, `description`, `is_active`, `created_at`, `updated_at`) VALUES ('A', 'alphabet/images/a.png', NULL, 'Letra A', 1, 5000, 5000)"
+                )
+                conn.execSQL("PRAGMA user_version = 1")
+            }
+
+            // 2. Abre o banco v1 com Room v2 + MIGRATION_1_2 (dispara migracao + validacao estrita de schema do Room)
+            val migratedDb = Room.databaseBuilder<LibrasDatabase>(
+                context = fakeContext,
+                name = legacyDbFile.absolutePath
+            )
+                .addMigrations(LibrasDatabase.MIGRATION_1_2)
+                .setDriver(driver)
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+
+            try {
+                val migratedSigns = migratedDb.signDao().observeAllWithRelations().first()
+                    .map { it.toDomain() }
+                assertEquals(2, migratedSigns.size)
+
+                val dor = migratedSigns.first { it.normalizedTitle == "dor" }
+                assertEquals("Sintomas", dor.categoryName)
+                assertEquals(2, dor.videos.size)
+                assertEquals("catalog/videos/dor_v1.mp4", dor.videos[0].videoPath)
+                assertTrue(dor.videos[0].isPrimary)
+                assertEquals("catalog/videos/dor_v2.mp4", dor.videos[1].videoPath)
+                assertFalse(dor.videos[1].isPrimary)
+                assertEquals(
+                    setOf("estou com dor", "sinto dor"),
+                    dor.aliases.map { it.normalizedExpression }.toSet()
+                )
+
+                val febre = migratedSigns.first { it.normalizedTitle == "febre" }
+                assertEquals(1, febre.videos.size)
+                assertEquals("catalog/videos/febre_v1.mp4", febre.videos.first().videoPath)
+                assertEquals(listOf("estou com febre"), febre.aliases.map { it.normalizedExpression })
+
+                val migratedLetterA = migratedDb.alphabetDao().getByLetter("A")
+                assertNotNull(migratedLetterA)
+                assertEquals("alphabet/images/a.png", migratedLetterA?.imagePath)
+            } finally {
+                migratedDb.close()
+            }
+        }
 
     @Test
     fun `inicializacao das 7 categorias medicas e das 26 letras A-Z e idempotente e independente`() =
@@ -97,8 +253,7 @@ class LibrasPersistenceIntegrationTest {
                 imageSource = pngSource("letra_a.png", "PNG_A")
             ).getOrThrow()
 
-            // Simula reabertura do app / nova execucao do seeder sobre o mesmo banco SQLite:
-            // NAO pode duplicar registros nem sobrescrever a imagem ja associada a letra 'A'.
+            // Simula reabertura do app / nova execucao do seeder sobre o mesmo banco SQLite
             LibrasDatabaseSeeder.seedCategoriesIfNeeded(database.categoryDao())
             LibrasDatabaseSeeder.seedAlphabetIfNeeded(database.alphabetDao())
 
@@ -119,135 +274,169 @@ class LibrasPersistenceIntegrationTest {
         }
 
     @Test
-    fun `CRUD completo de categorias videos e aliases com cascade delete e restricao de categoria em uso`() =
+    fun `sinal suporta multiplas gravacoes de articuladores diferentes selecao deterministica e bloqueia ambiguidade entre sinais distintos`() =
         runTest {
             val categories = catalogRepository.observeCategories().first()
             val sintomasId = categories.first { it.name == "Sintomas" }.id
 
-            // Cria video com 3 expressoes em portugues
-            val videoId = catalogRepository.createVideo(
+            // 1. Cria sinal "Dor" com primeira gravacao (Articulador 1) e 3 aliases
+            val dorSignId = catalogRepository.createSign(
                 title = "Dor",
                 description = "Sinal clínico de dor",
                 categoryId = sintomasId,
-                videoSource = mp4Source("dor.mp4", "MP4_DOR_V1"),
-                thumbnailSource = pngSource("dor_thumb.png", "PNG_THUMB_V1"),
+                primaryVideoSource = mp4Source("dor_art1.mp4", "MP4_DOR_ART1"),
+                thumbnailSource = pngSource("dor_thumb.png", "PNG_THUMB_1"),
+                variantLabel = "Articulador 1",
                 aliases = listOf("Estou com dor.", "Está doendo", "Sinto dor")
             ).getOrThrow()
 
-            val savedVideo = catalogRepository.getVideoById(videoId)
-            assertNotNull(savedVideo)
-            assertEquals("Dor", savedVideo?.title)
-            assertEquals("Sintomas", savedVideo?.categoryName)
-            assertEquals(3, savedVideo?.aliases?.size)
-            assertFalse(File(savedVideo!!.videoPath).isAbsolute)
-            assertTrue(mediaStorage.exists(savedVideo.videoPath))
-            assertTrue(mediaStorage.exists(savedVideo.thumbnailPath!!))
+            // 2. Adiciona segunda gravacao valida do MESMO sinal (Articulador 2) sem conflito de aliases
+            val art2VideoId = catalogRepository.addSignVideoVariant(
+                signId = dorSignId,
+                videoSource = mp4Source("dor_art2.mp4", "MP4_DOR_ART2"),
+                variantLabel = "Articulador 2",
+                makePrimary = false
+            ).getOrThrow()
 
-            // Correspondencia deterministica funciona via repositorio
-            val matched = catalogRepository.findMatchingVideo(listOf("está doendo!"))
-            assertNotNull(matched)
-            assertEquals(videoId, matched?.video?.id)
-            assertNull(catalogRepository.findMatchingVideo(listOf("não estou com dor")))
+            val savedSign = catalogRepository.getSignById(dorSignId)!!
+            assertEquals("Dor", savedSign.title)
+            assertEquals("Sintomas", savedSign.categoryName)
+            assertEquals(3, savedSign.aliases.size)
+            assertEquals(2, savedSign.videos.size)
+            assertTrue(savedSign.videos.all { !File(it.videoPath).isAbsolute })
+            assertTrue(savedSign.videos.all { mediaStorage.exists(it.videoPath) })
 
-            // Impede cadastrar outro video ativo com a mesma expressao normalizada
-            val duplicateActiveVideo = catalogRepository.createVideo(
-                title = "Dor Duplicada",
+            // 3. Selecao inicial deterministica retorna Articulador 1 como primaria e disponibiliza as 2 gravacoes
+            val initialMatch = catalogRepository.findMatchingSign(listOf("está doendo!"))
+            assertNotNull(initialMatch)
+            assertEquals(dorSignId, initialMatch?.sign?.id)
+            assertEquals("Articulador 1", initialMatch?.primaryVideo?.variantLabel)
+            assertEquals(2, initialMatch?.availableVideos?.size)
+            assertNull(catalogRepository.findMatchingSign(listOf("não estou com dor")))
+
+            // 4. Troca deterministica da gravacao principal para Articulador 2
+            catalogRepository.setPrimaryVideoVariant(dorSignId, art2VideoId).getOrThrow()
+            val updatedMatch = catalogRepository.findMatchingSign(listOf("sinto dor"))
+            assertEquals(art2VideoId, updatedMatch?.primaryVideo?.id)
+            assertEquals("Articulador 2", updatedMatch?.primaryVideo?.variantLabel)
+
+            // 5. Bloqueia expressao normalizada ou titulo duplicado em OUTRO sinal (zero ambiguidade)
+            val conflictingAliasSign = catalogRepository.createSign(
+                title = "Cefaleia",
                 description = null,
                 categoryId = sintomasId,
-                videoSource = mp4Source("dor_dup.mp4", "MP4_DUP"),
+                primaryVideoSource = mp4Source("cefaleia.mp4", "MP4_CEFALEIA"),
                 aliases = listOf("ESTÁ DOENDO!!!")
             )
-            assertTrue(duplicateActiveVideo.isFailure)
+            assertTrue(conflictingAliasSign.isFailure)
 
-            // ForeignKey.RESTRICT impede excluir categoria que possui video vinculado
+            val conflictingTitleSign = catalogRepository.createSign(
+                title = "Estou com dor",
+                description = null,
+                categoryId = sintomasId,
+                primaryVideoSource = mp4Source("outro.mp4", "MP4_OUTRO")
+            )
+            assertTrue(conflictingTitleSign.isFailure)
+
+            // 6. ForeignKey.RESTRICT impede excluir categoria em uso
             assertTrue(catalogRepository.deleteCategory(sintomasId).isFailure)
 
-            // Edicao de metadados e desativacao
-            catalogRepository.updateVideoMetadata(
-                videoId = videoId,
-                title = "Dor intensa",
-                description = "Atualizado",
-                categoryId = sintomasId,
-                isActive = false
-            ).getOrThrow()
-            assertNull(catalogRepository.findMatchingVideo(listOf("sinto dor")))
+            // 7. Remover uma variante (Articulador 2, atual primaria) promove automaticamente a variante restante
+            val art2Path = savedSign.videos.first { it.id == art2VideoId }.videoPath
+            val art1Path = savedSign.videos.first { it.id != art2VideoId }.videoPath
+            catalogRepository.deleteVideoVariant(art2VideoId).getOrThrow()
+            assertFalse(mediaStorage.exists(art2Path))
+            assertTrue(mediaStorage.exists(art1Path))
 
-            // Exclusao do video remove aliases em cascata e apaga os arquivos gerenciados
-            catalogRepository.deleteVideo(videoId).getOrThrow()
-            assertNull(catalogRepository.getVideoById(videoId))
-            assertTrue(database.videoDao().getAliasesForVideo(videoId).isEmpty())
-            assertFalse(mediaStorage.exists(savedVideo.videoPath))
-            assertFalse(mediaStorage.exists(savedVideo.thumbnailPath!!))
+            val afterVariantDelete = catalogRepository.getSignById(dorSignId)!!
+            assertEquals(1, afterVariantDelete.videos.size)
+            assertTrue(afterVariantDelete.videos.first().isPrimary)
+
+            // Impede deixar um sinal sem nenhuma gravacao
+            assertTrue(catalogRepository.deleteVideoVariant(afterVariantDelete.videos.first().id).isFailure)
+
+            // 8. Desativar o sinal impede correspondencia
+            catalogRepository.setSignActive(dorSignId, false).getOrThrow()
+            assertNull(catalogRepository.findMatchingSign(listOf("sinto dor")))
+
+            // 9. Excluir o sinal remove aliases e gravacoes em cascata e apaga arquivos gerenciados
+            catalogRepository.deleteSign(dorSignId).getOrThrow()
+            assertNull(catalogRepository.getSignById(dorSignId))
+            assertTrue(database.signDao().getAliasesForSign(dorSignId).isEmpty())
+            assertTrue(database.signDao().getVideosForSign(dorSignId).isEmpty())
+            assertFalse(mediaStorage.exists(art1Path))
+            assertFalse(mediaStorage.exists(savedSign.videos.first { it.thumbnailPath != null }.thumbnailPath!!))
         }
 
     @Test
-    fun `substituicao de arquivo de video e falha de midia preservam consistencia entre banco e disco`() =
+    fun `substituicao de arquivo de gravacao e falha de midia preservam consistencia entre banco e disco`() =
         runTest {
             val sintomasId = catalogRepository.observeCategories().first().first().id
-            val videoId = catalogRepository.createVideo(
+            val signId = catalogRepository.createSign(
                 title = "Febre",
                 description = null,
                 categoryId = sintomasId,
-                videoSource = mp4Source("febre_v1.mp4", "CONTEUDO_V1"),
+                primaryVideoSource = mp4Source("febre_v1.mp4", "CONTEUDO_V1"),
                 aliases = listOf("Estou com febre")
             ).getOrThrow()
 
-            val originalPath = catalogRepository.getVideoById(videoId)!!.videoPath
+            val video = catalogRepository.getSignById(signId)!!.videos.single()
+            val originalPath = video.videoPath
             assertTrue(mediaStorage.exists(originalPath))
 
-            // 1. Tentativa de substituicao com arquivo invalido/vazio: banco continua apontando para originalPath intacto
-            val failedReplace = catalogRepository.replaceVideoFile(
-                videoId = videoId,
+            // 1. Tentativa de substituicao com arquivo vazio: preserva arquivo e referencia originais
+            val failedReplace = catalogRepository.replaceSignVideoFile(
+                videoId = video.id,
                 newVideoSource = mp4Source("corrompido.mp4", "")
             )
             assertTrue(failedReplace.isFailure)
-            assertEquals(originalPath, catalogRepository.getVideoById(videoId)?.videoPath)
+            assertEquals(
+                originalPath,
+                catalogRepository.getSignById(signId)?.videos?.single()?.videoPath
+            )
             assertTrue(mediaStorage.exists(originalPath))
 
             // 2. Substituicao valida: grava novo arquivo, atualiza banco e remove o arquivo antigo
-            catalogRepository.replaceVideoFile(
-                videoId = videoId,
-                newVideoSource = mp4Source("febre_v2.mp4", "CONTEUDO_V2")
+            catalogRepository.replaceSignVideoFile(
+                videoId = video.id,
+                newVideoSource = mp4Source("febre_v2.mp4", "CONTEUDO_V2"),
+                variantLabel = "Articulador Revisado"
             ).getOrThrow()
 
-            val updatedPath = catalogRepository.getVideoById(videoId)!!.videoPath
-            assertTrue(updatedPath != originalPath)
-            assertTrue(mediaStorage.exists(updatedPath))
+            val updatedVideo = catalogRepository.getSignById(signId)!!.videos.single()
+            assertTrue(updatedVideo.videoPath != originalPath)
+            assertEquals("Articulador Revisado", updatedVideo.variantLabel)
+            assertTrue(mediaStorage.exists(updatedVideo.videoPath))
             assertFalse(mediaStorage.exists(originalPath))
         }
 
     @Test
     fun `alfabeto gerencia imagem e video opcionais de forma independente sem afetar catalogo medico`() =
         runTest {
-            // Letra estatica 'B' com imagem
             alphabetRepository.setLetterImage("B", pngSource("b_v1.png", "IMG_B1")).getOrThrow()
             val b1 = alphabetRepository.getEntryByLetter("B")!!
             assertNotNull(b1.imagePath)
             assertNull(b1.videoPath)
             assertTrue(mediaStorage.exists(b1.imagePath!!))
 
-            // Substitui imagem de 'B'
             alphabetRepository.setLetterImage("B", pngSource("b_v2.png", "IMG_B2")).getOrThrow()
             val b2 = alphabetRepository.getEntryByLetter("B")!!
             assertFalse(mediaStorage.exists(b1.imagePath!!))
             assertTrue(mediaStorage.exists(b2.imagePath!!))
 
-            // Letra dinamica 'J' apenas com video
             alphabetRepository.setLetterVideo("J", mp4Source("j.mp4", "MP4_J")).getOrThrow()
             val j = alphabetRepository.getEntryByLetter("J")!!
             assertNull(j.imagePath)
             assertNotNull(j.videoPath)
             assertTrue(mediaStorage.exists(j.videoPath!!))
 
-            // Remove imagem de 'B'
             alphabetRepository.removeLetterImage("B").getOrThrow()
             val bRemoved = alphabetRepository.getEntryByLetter("B")!!
             assertNull(bRemoved.imagePath)
             assertFalse(mediaStorage.exists(b2.imagePath!!))
 
-            // Catalogo medico permanece vazio de videos
-            val catalogVideos = catalogRepository.observeVideos().first()
-            assertTrue(catalogVideos.isEmpty())
+            val catalogSigns = catalogRepository.observeSigns().first()
+            assertTrue(catalogSigns.isEmpty())
         }
 
     private fun mp4Source(name: String, content: String): MediaImportSource =

@@ -54,7 +54,7 @@ class AppContainer(context: Context) {
     val librasCatalogRepository: LibrasCatalogRepository by lazy {
         RoomLibrasCatalogRepository(
             categoryDao = librasDatabase.categoryDao(),
-            videoDao = librasDatabase.videoDao(),
+            signDao = librasDatabase.signDao(),
             mediaStorage = librasMediaStorage
         )
     }

@@ -5,36 +5,35 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.librasconnect.domain.model.LibrasVideoAlias
+import com.librasconnect.domain.model.LibrasSignAlias
 
 @Entity(
-    tableName = "libras_video_aliases",
+    tableName = "libras_sign_aliases",
     foreignKeys = [
         ForeignKey(
-            entity = LibrasVideoEntity::class,
+            entity = LibrasSignEntity::class,
             parentColumns = ["id"],
-            childColumns = ["video_id"],
+            childColumns = ["sign_id"],
             onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
-        Index(value = ["video_id"]),
-        Index(value = ["normalized_expression"]),
-        Index(value = ["video_id", "normalized_expression"], unique = true)
+        Index(value = ["sign_id"]),
+        Index(value = ["normalized_expression"], unique = true)
     ]
 )
-data class LibrasVideoAliasEntity(
+data class LibrasSignAliasEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
-    @ColumnInfo(name = "video_id")
-    val videoId: Long,
+    @ColumnInfo(name = "sign_id")
+    val signId: Long,
     val expression: String,
     @ColumnInfo(name = "normalized_expression")
     val normalizedExpression: String
 ) {
-    fun toDomain(): LibrasVideoAlias = LibrasVideoAlias(
+    fun toDomain(): LibrasSignAlias = LibrasSignAlias(
         id = id,
-        videoId = videoId,
+        signId = signId,
         expression = expression,
         normalizedExpression = normalizedExpression
     )

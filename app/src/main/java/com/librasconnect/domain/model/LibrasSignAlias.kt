@@ -1,8 +1,8 @@
 package com.librasconnect.domain.model
 
-data class LibrasVideoAlias(
+data class LibrasSignAlias(
     val id: Long,
-    val videoId: Long,
+    val signId: Long,
     val expression: String,
     val normalizedExpression: String
 )
