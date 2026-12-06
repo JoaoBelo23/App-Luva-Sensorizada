@@ -37,22 +37,49 @@ App-Luva-Sensorizada/
         │       │   │   ├── BleDeviceInfo.kt
         │       │   │   ├── BleRawPacket.kt
         │       │   │   ├── ConnectionState.kt
-        │       │   │   └── GloveMessage.kt
+        │       │   │   ├── GloveMessage.kt
+        │       │   │   ├── LibrasAlphabetEntry.kt
+        │       │   │   ├── LibrasCategory.kt
+        │       │   │   ├── LibrasVideo.kt
+        │       │   │   └── LibrasVideoAlias.kt
         │       │   ├── bluetooth/
         │       │   │   ├── BleDataDecoder.kt
         │       │   │   ├── BleFramingMode.kt
         │       │   │   ├── BleGloveClient.kt
         │       │   │   ├── GloveMessageParser.kt
         │       │   │   └── Utf8BleDataDecoder.kt
+        │       │   ├── catalog/
+        │       │   │   ├── ExpressionMatcher.kt
+        │       │   │   └── ExpressionNormalizer.kt
         │       │   ├── feedback/
         │       │   │   ├── SpeechEngine.kt
         │       │   │   ├── SpeechFeedbackCoordinator.kt
         │       │   │   └── VibrationController.kt
+        │       │   ├── storage/
+        │       │   │   └── LibrasMediaStorage.kt
         │       │   └── repository/
-        │       │       └── GloveRepository.kt
+        │       │       ├── GloveRepository.kt
+        │       │       ├── LibrasAlphabetRepository.kt
+        │       │       └── LibrasCatalogRepository.kt
         │       ├── data/
         │       │   ├── BleGloveRepository.kt
-        │       │   └── SimulatedBleGloveClient.kt
+        │       │   ├── SimulatedBleGloveClient.kt
+        │       │   ├── alphabet/
+        │       │   │   └── RoomLibrasAlphabetRepository.kt
+        │       │   ├── catalog/
+        │       │   │   └── RoomLibrasCatalogRepository.kt
+        │       │   └── local/
+        │       │       ├── LibrasDatabase.kt
+        │       │       ├── dao/
+        │       │       │   ├── LibrasAlphabetDao.kt
+        │       │       │   ├── LibrasCategoryDao.kt
+        │       │       │   └── LibrasVideoDao.kt
+        │       │       └── entity/
+        │       │           ├── LibrasAlphabetEntryEntity.kt
+        │       │           ├── LibrasCategoryEntity.kt
+        │       │           ├── LibrasVideoAliasEntity.kt
+        │       │           ├── LibrasVideoEntity.kt
+        │       │           └── LibrasVideoWithRelations.kt
         │       ├── platform/
         │       │   ├── audio/
         │       │   │   └── AndroidTtsEngine.kt
@@ -60,8 +87,10 @@ App-Luva-Sensorizada/
         │       │   │   ├── AndroidBleGloveClient.kt
         │       │   │   ├── BlePermissions.kt
         │       │   │   └── BleTransportAdapter.kt
-        │       │   └── haptics/
-        │       │       └── AndroidVibrationController.kt
+        │       │   ├── haptics/
+        │       │   │   └── AndroidVibrationController.kt
+        │       │   └── storage/
+        │       │       └── AndroidLibrasMediaStorage.kt
         │       └── presentation/
         │           ├── theme/
         │           │   ├── Color.kt

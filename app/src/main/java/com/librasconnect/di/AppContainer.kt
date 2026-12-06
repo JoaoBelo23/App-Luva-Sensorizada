@@ -2,6 +2,9 @@ package com.librasconnect.di
 
 import android.content.Context
 import com.librasconnect.data.BleGloveRepository
+import com.librasconnect.data.alphabet.RoomLibrasAlphabetRepository
+import com.librasconnect.data.catalog.RoomLibrasCatalogRepository
+import com.librasconnect.data.local.LibrasDatabase
 import com.librasconnect.domain.bluetooth.BleDataDecoder
 import com.librasconnect.domain.bluetooth.BleGloveClient
 import com.librasconnect.domain.bluetooth.GloveMessageParser
@@ -10,13 +13,17 @@ import com.librasconnect.domain.feedback.SpeechEngine
 import com.librasconnect.domain.feedback.SpeechFeedbackCoordinator
 import com.librasconnect.domain.feedback.VibrationController
 import com.librasconnect.domain.repository.GloveRepository
+import com.librasconnect.domain.repository.LibrasAlphabetRepository
+import com.librasconnect.domain.repository.LibrasCatalogRepository
+import com.librasconnect.domain.storage.LibrasMediaStorage
 import com.librasconnect.platform.audio.AndroidTtsEngine
 import com.librasconnect.platform.bluetooth.AndroidBleGloveClient
 import com.librasconnect.platform.haptics.AndroidVibrationController
+import com.librasconnect.platform.storage.AndroidLibrasMediaStorage
 
 /**
  * Conteiner manual de dependencias do Libras Connect.
- * Mantem o grafo simples e testavel sem introduzir frameworks pesados no MVP.
+ * Mantem o grafo simples e testavel sem introduzir frameworks pesados.
  */
 class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
@@ -36,6 +43,29 @@ class AppContainer(context: Context) {
         vibrationController = vibrationController
     )
 
+    val librasDatabase: LibrasDatabase by lazy {
+        LibrasDatabase.create(appContext)
+    }
+
+    val librasMediaStorage: LibrasMediaStorage by lazy {
+        AndroidLibrasMediaStorage(appContext)
+    }
+
+    val librasCatalogRepository: LibrasCatalogRepository by lazy {
+        RoomLibrasCatalogRepository(
+            categoryDao = librasDatabase.categoryDao(),
+            videoDao = librasDatabase.videoDao(),
+            mediaStorage = librasMediaStorage
+        )
+    }
+
+    val librasAlphabetRepository: LibrasAlphabetRepository by lazy {
+        RoomLibrasAlphabetRepository(
+            alphabetDao = librasDatabase.alphabetDao(),
+            mediaStorage = librasMediaStorage
+        )
+    }
+
     /**
      * Acao opcional de simulacao de mensagens para desenvolvimento.
      * Em modo BLE real permanece nula para manter o simulador isolado da producao.
@@ -45,5 +75,10 @@ class AppContainer(context: Context) {
     fun close() {
         speechFeedbackCoordinator.close()
         gloveRepository.close()
+        runCatching {
+            if (librasDatabase.isOpen) {
+                librasDatabase.close()
+            }
+        }
     }
 }

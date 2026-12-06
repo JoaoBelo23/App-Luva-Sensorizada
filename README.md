@@ -38,7 +38,9 @@ O aplicativo **não** realiza reconhecimento de gestos, interpretação de movim
 - [x] Etapa 03 — Interface Jetpack Compose fiel à referência do Stitch (`docs/design/referencia-interface.png.png`), `LibrasConnectViewModel` e testes
 - [x] Etapa 04 — Integração BLE real validada fisicamente com ESP32 (`AndroidBleGloveClient`, seleção manual de dispositivo e característica `NOTIFY`/`INDICATE`, CCCD `0x2902` e `BleDataDecoder`)
 - [x] Etapa 05 — Controle toggle ON/OFF de áudio, `TextToSpeech` (`pt-BR`) automático para novas mensagens quando ON e vibração sincronizada validados em celular físico
-- [ ] Próxima etapa planejada (futura) — Representação visual em Libras com vídeos correspondentes aos sinais reconhecidos pela luva (ver [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md))
+- [x] Etapa 06 — Planejamento arquitetural da expansão bidirecional aprovado ([planning_arquitetural.md](planning_arquitetural.md))
+- [x] Etapa 07 — Infraestrutura local offline com Room Database, repositórios do Catálogo Clínico e Alfabeto (`A–Z`), `ExpressionNormalizer`/`ExpressionMatcher` determinístico e `AndroidLibrasMediaStorage`
+- [ ] Etapa 08 — Player de vídeo Media3 e interface do Catálogo de Libras
 
 ## Como Abrir e Compilar
 
