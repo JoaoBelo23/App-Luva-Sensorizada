@@ -57,6 +57,7 @@ fun LibrasVideoPlayerCard(
     playbackState: VideoPlaybackState,
     platformPlayerInstance: Any?,
     availableVariants: List<LibrasVideo> = emptyList(),
+    spokenPortugueseCaption: String? = null,
     onTogglePlayPause: () -> Unit,
     onReplay: () -> Unit,
     onSelectVariant: (Long) -> Unit = {},
@@ -108,6 +109,23 @@ fun LibrasVideoPlayerCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (!spokenPortugueseCaption.isNullOrBlank()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = LibrasColors.TranslationPanelBackground
+                ) {
+                    Text(
+                        text = "Fala em português: $spokenPortugueseCaption",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = LibrasColors.PrimaryInk,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             Box(
                 modifier = Modifier

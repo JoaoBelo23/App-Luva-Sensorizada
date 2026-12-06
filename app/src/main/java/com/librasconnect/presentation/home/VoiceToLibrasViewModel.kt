@@ -83,6 +83,7 @@ class VoiceToLibrasViewModel(
     init {
         voiceEngine.setListener(::handleVoiceEvent)
         viewModelScope.launch {
+            catalogRepository.ensureInitialized()
             historyRepository?.purgeExpired()
         }
     }
@@ -381,9 +382,9 @@ class VoiceToLibrasViewModel(
                 playerCoordinator.stopAndClear()
                 val wordCount = primaryText.split(Regex("\\s+")).count { it.isNotBlank() }
                 val notice = if (wordCount > 5) {
-                    "Ainda não há vídeo cadastrado para esta frase. Tente falar uma expressão mais curta e objetiva."
+                    "Não foi encontrado um sinal correspondente no catálogo. Tente falar uma expressão mais curta e objetiva."
                 } else {
-                    "Ainda não há vídeo em Libras cadastrado para esta expressão."
+                    "Não foi encontrado um sinal correspondente no catálogo para esta expressão."
                 }
                 internalState.update {
                     it.copy(

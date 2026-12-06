@@ -185,7 +185,11 @@ fun LibrasConnectScreen(
                         if (applyNavigationBarsPadding) base.navigationBarsPadding() else base
                     }
             ) {
-                val translationHeight = (maxHeight - 520.dp).coerceAtLeast(220.dp)
+                val translationHeight = if (voiceUiState.playbackState.hasActiveSelection) {
+                    200.dp
+                } else {
+                    (maxHeight - 520.dp).coerceAtLeast(220.dp)
+                }
 
                 Column(
                     modifier = Modifier
@@ -220,6 +224,7 @@ fun LibrasConnectScreen(
                         playbackState = voiceUiState.playbackState,
                         platformPlayerInstance = videoPlayerInstance,
                         availableVariants = voiceUiState.availableVariants,
+                        spokenPortugueseCaption = voiceUiState.recognizedText,
                         onTogglePlayPause = onVideoTogglePlayPause,
                         onReplay = onVideoReplay,
                         onSelectVariant = onSelectVideoVariant,

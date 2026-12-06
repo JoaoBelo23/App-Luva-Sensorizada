@@ -21,13 +21,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.InputStream
 
 class RoomLibrasCatalogRepository(
     private val categoryDao: LibrasCategoryDao,
     private val signDao: LibrasSignDao,
     private val mediaStorage: LibrasMediaStorage,
     private val normalizer: ExpressionNormalizer = ExpressionNormalizer,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val bundledAssetOpener: ((String) -> InputStream?)? = null
 ) : LibrasCatalogRepository {
 
     private val initMutex = Mutex()
@@ -68,6 +70,16 @@ class RoomLibrasCatalogRepository(
         initMutex.withLock {
             if (!initialized) {
                 LibrasDatabaseSeeder.seedCategoriesIfNeeded(categoryDao)
+                if (bundledAssetOpener != null) {
+                    DemoMedicalSignsCatalogSeeder.seedApprovedSignsIfNeeded(
+                        categoryDao = categoryDao,
+                        signDao = signDao,
+                        mediaStorage = mediaStorage,
+                        openAssetStream = bundledAssetOpener,
+                        normalizer = normalizer,
+                        clock = clock
+                    )
+                }
                 initialized = true
             }
         }

@@ -62,7 +62,10 @@ class AppContainer(context: Context) {
         RoomLibrasCatalogRepository(
             categoryDao = librasDatabase.categoryDao(),
             signDao = librasDatabase.signDao(),
-            mediaStorage = librasMediaStorage
+            mediaStorage = librasMediaStorage,
+            bundledAssetOpener = { assetPath ->
+                runCatching { appContext.assets.open(assetPath) }.getOrNull()
+            }
         )
     }
 

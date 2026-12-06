@@ -39,6 +39,10 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += "mp4"
+    }
+
     testOptions {
         unitTests {
             isReturnDefaultValues = true
